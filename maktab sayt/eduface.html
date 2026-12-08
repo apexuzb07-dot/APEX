@@ -1,0 +1,1585 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EduFace AI — Real AI Yuzni Aniqlash va AI Yordamchi</title>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_detection/face_detection.js" crossorigin="anonymous"></script>
+    <style>
+        :root {
+            --bg-main: #F4F7FE;
+            --bg-card: #FFFFFF;
+            --primary: #2563EB;
+            --primary-light: #EFF6FF;
+            --primary-dark: #1D4ED8;
+            --text-dark: #0F172A;
+            --text-muted: #64748B;
+            --border: #E2E8F0;
+            --success: #10B981;
+            --success-bg: #ECFDF5;
+            --warning: #F59E0B;
+            --warning-bg: #FFFBEB;
+            --danger: #EF4444;
+            --danger-bg: #FEF2F2;
+            --shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.04), 0 8px 10px -6px rgba(15, 23, 42, 0.02);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            scroll-behavior: smooth;
+        }
+
+        body {
+            background-color: var(--bg-main);
+            color: var(--text-dark);
+            line-height: 1.6;
+        }
+
+        /* ================= 1. KIRISH OYNASI ================= */
+        #auth-screen {
+            position: fixed;
+            inset: 0;
+            background: linear-gradient(135deg, #EFF6FF 0%, #F4F7FE 100%);
+            z-index: 9999;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            transition: opacity 0.4s ease, visibility 0.4s ease;
+        }
+
+        #auth-screen.hidden {
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+        }
+
+        .auth-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 28px;
+            box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.12);
+            width: 100%;
+            max-width: 920px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            overflow: hidden;
+        }
+
+        .faceid-panel {
+            background: linear-gradient(160deg, #1E40AF, #2563EB);
+            color: white;
+            padding: 36px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+        }
+
+        .camera-box {
+            width: 230px;
+            height: 230px;
+            border-radius: 50%;
+            border: 4px solid rgba(255, 255, 255, 0.35);
+            position: relative;
+            overflow: hidden;
+            background: #0F172A;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 20px 0;
+            box-shadow: 0 0 30px rgba(0, 0, 0, 0.25);
+        }
+
+        .camera-box video, .camera-box canvas {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transform: scaleX(-1);
+        }
+
+        .camera-box video { display: none; }
+        .camera-box canvas { z-index: 2; pointer-events: none; }
+
+        .btn-face {
+            background: white;
+            color: var(--primary-dark);
+            border: none;
+            padding: 12px 24px;
+            border-radius: 12px;
+            font-weight: 700;
+            font-size: 14px;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+        .btn-face:hover { transform: translateY(-2px); }
+
+        .ai-progress-wrap {
+            width: 80%;
+            height: 6px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 10px;
+            margin-top: 14px;
+            overflow: hidden;
+            display: none;
+        }
+
+        .ai-progress-bar {
+            height: 100%;
+            width: 0%;
+            background: #34D399;
+            transition: width 0.15s linear;
+        }
+
+        .login-panel {
+            padding: 44px 40px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        .form-group { margin-bottom: 18px; }
+        .form-group label { display: block; font-size: 13.5px; font-weight: 700; margin-bottom: 6px; }
+        .form-group input {
+            width: 100%;
+            padding: 13px 16px;
+            border: 1.5px solid var(--border);
+            border-radius: 12px;
+            font-size: 14.5px;
+            outline: none;
+        }
+        .form-group input:focus { border-color: var(--primary); }
+
+        .btn-login {
+            width: 100%;
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 14px;
+            border-radius: 12px;
+            font-size: 15px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        /* ================= 2. ASOSIY SAYT ================= */
+        #main-site { display: none; }
+        #main-site.visible { display: block; }
+
+        header {
+            position: sticky;
+            top: 0;
+            background: rgba(255, 255, 255, 0.92);
+            backdrop-filter: blur(12px);
+            border-bottom: 1px solid var(--border);
+            z-index: 1000;
+            padding: 16px 32px;
+        }
+
+        .nav-container {
+            max-width: 1200px;
+            margin: 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-weight: 800;
+            font-size: 20px;
+            color: var(--text-dark);
+            text-decoration: none;
+        }
+
+        .brand-icon {
+            width: 38px;
+            height: 38px;
+            background: linear-gradient(135deg, #3B82F6, #1D4ED8);
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+        }
+
+        .nav-links {
+            display: flex;
+            align-items: center;
+            gap: 24px;
+        }
+
+        .nav-links a {
+            text-decoration: none;
+            color: var(--text-muted);
+            font-weight: 600;
+            font-size: 14px;
+        }
+        .nav-links a:hover { color: var(--primary); }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 0 24px;
+        }
+
+        /* Faqat vaqti kelganda ko'rinadigan bayram banneri */
+        .holiday-alert-banner {
+            display: none;
+            margin-top: 24px;
+            background: linear-gradient(135deg, #ECFDF5, #D1FAE5);
+            border: 1px solid #6EE7B7;
+            border-radius: 16px;
+            padding: 15px 20px;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+        .holiday-alert-banner.active {
+            display: flex;
+        }
+        .holiday-alert-banner.upcoming {
+            background: linear-gradient(135deg, #FFFBEB, #FEF3C7);
+            border-color: #FCD34D;
+        }
+        .holiday-banner-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .holiday-icon-box {
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            background: var(--success);
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        .holiday-alert-banner.upcoming .holiday-icon-box {
+            background: var(--warning);
+        }
+
+        section {
+            padding: 72px 0;
+            border-bottom: 1px solid rgba(226, 232, 240, 0.6);
+        }
+
+        .badge {
+            display: inline-block;
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: var(--primary);
+            background: var(--primary-light);
+            padding: 6px 14px;
+            border-radius: 6px;
+            margin-bottom: 14px;
+        }
+
+        h1 { font-size: 48px; font-weight: 800; line-height: 1.15; margin-bottom: 16px; }
+        h2 { font-size: 34px; font-weight: 800; line-height: 1.2; margin-bottom: 32px; }
+        p.subtitle { font-size: 18px; color: var(--text-muted); max-width: 720px; }
+
+        .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 24px; }
+        .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+        .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; }
+
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 18px;
+            padding: 26px;
+            box-shadow: var(--shadow);
+        }
+
+        .card h3 { font-size: 19px; font-weight: 700; margin-bottom: 10px; }
+        .card p { font-size: 14.5px; color: var(--text-muted); }
+
+        .stat-big { font-size: 38px; font-weight: 800; color: var(--primary); margin-bottom: 6px; line-height: 1.1; }
+        .stat-danger { color: var(--danger); }
+        .stat-success { color: var(--success); }
+
+        .hero-box {
+            background: var(--bg-card);
+            border-radius: 28px;
+            padding: 52px;
+            border: 1px solid var(--border);
+            box-shadow: var(--shadow);
+            display: grid;
+            grid-template-columns: 1.3fr 0.7fr;
+            gap: 44px;
+            align-items: center;
+        }
+
+        .hero-logo-card {
+            background: linear-gradient(135deg, #2563EB, #1E40AF);
+            border-radius: 24px;
+            height: 320px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: white;
+        }
+
+        .scan-frame {
+            width: 145px;
+            height: 145px;
+            border: 4px solid rgba(255,255,255,0.85);
+            border-radius: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        .scan-line {
+            position: absolute;
+            width: 165px;
+            height: 4px;
+            background: #93C5FD;
+            box-shadow: 0 0 14px #fff;
+            animation: scanMove 2.5s infinite ease-in-out;
+        }
+
+        @keyframes scanMove {
+            0%, 100% { top: 20%; }
+            50% { top: 80%; }
+        }
+
+        /* ================= INTERAKTIV ADMIN PANEL ================= */
+        .mockup-shell {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 24px;
+            overflow: hidden;
+            box-shadow: var(--shadow);
+            display: grid;
+            grid-template-columns: 240px 1fr;
+            min-height: 440px;
+        }
+
+        .mockup-sidebar {
+            background: #F8FAFC;
+            border-right: 1px solid var(--border);
+            padding: 28px 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .menu-item {
+            padding: 13px 16px;
+            border-radius: 12px;
+            font-size: 14.5px;
+            font-weight: 600;
+            color: var(--text-muted);
+            cursor: pointer;
+            transition: all 0.2s ease;
+            user-select: none;
+        }
+
+        .menu-item:hover {
+            background: var(--primary-light);
+            color: var(--primary);
+        }
+
+        .menu-item.active {
+            background: var(--primary);
+            color: white;
+            box-shadow: 0 6px 15px rgba(37, 99, 235, 0.25);
+        }
+
+        .mockup-body { padding: 32px; }
+        .mockup-tab-panel { display: none; animation: fadeInPanel 0.3s ease; }
+        .mockup-tab-panel.active { display: block; }
+
+        @keyframes fadeInPanel {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .info-box-row {
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 14px 18px;
+            font-size: 14px;
+            background: #FFFFFF;
+            margin-bottom: 12px;
+        }
+
+        .scan-preview-card {
+            background: #F8FAFC;
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 28px 20px;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .match-circle {
+            margin: 22px auto;
+            width: 145px;
+            height: 145px;
+            border-radius: 50%;
+            background: #DBEAFE;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 3px dashed var(--primary);
+            font-weight: 800;
+            font-size: 16px;
+            color: var(--primary);
+        }
+
+        .kiosk-live-box {
+            background: #0F172A;
+            border-radius: 18px;
+            height: 290px;
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+        }
+        .kiosk-live-box video, .kiosk-live-box canvas {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transform: scaleX(-1);
+        }
+        .kiosk-live-box canvas { z-index: 2; pointer-events: none; }
+
+        .pill {
+            display: inline-block;
+            padding: 5px 13px;
+            border-radius: 20px;
+            font-size: 12.5px;
+            font-weight: 700;
+        }
+        .pill-green { background: var(--success-bg); color: var(--success); }
+        .pill-yellow { background: var(--warning-bg); color: var(--warning); }
+        .pill-red { background: var(--danger-bg); color: var(--danger); }
+        .pill-blue { background: var(--primary-light); color: var(--primary); }
+
+        .table-wrap {
+            overflow-x: auto;
+            background: white;
+            border-radius: 16px;
+            border: 1px solid var(--border);
+        }
+        table { width: 100%; border-collapse: collapse; }
+        th, td {
+            padding: 14px 18px;
+            text-align: left;
+            border-bottom: 1px solid var(--border);
+            font-size: 14px;
+        }
+        th { background: #F8FAFC; font-weight: 700; color: var(--text-muted); }
+
+        .pipeline {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 16px;
+            margin-top: 28px;
+        }
+        .pipe-step {
+            background: var(--primary-light);
+            border: 1px solid #BFDBFE;
+            padding: 20px;
+            border-radius: 14px;
+            text-align: center;
+        }
+        .pipe-step strong { display: block; font-size: 22px; color: var(--primary); }
+
+        ul.clean-list { list-style: none; margin-top: 14px; }
+        ul.clean-list li {
+            padding: 7px 0;
+            font-size: 14.5px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        ul.clean-list li::before { content: "✓"; color: var(--primary); font-weight: 800; }
+
+        footer {
+            background: var(--text-dark);
+            color: white;
+            padding: 48px 24px;
+            margin-top: 40px;
+        }
+        .footer-inner {
+            max-width: 1200px;
+            margin: 0 auto;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 24px;
+        }
+
+        /* ================= 3. JIDDIY AI YORDAMCHI WIDGET ================= */
+        .ai-fab {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            z-index: 2500;
+            background: linear-gradient(135deg, #1E40AF, #2563EB);
+            color: white;
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            border-radius: 999px;
+            padding: 13px 20px;
+            font-size: 13.5px;
+            font-weight: 700;
+            letter-spacing: 0.01em;
+            box-shadow: 0 12px 28px rgba(15, 23, 42, 0.22);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            transition: transform 0.2s, box-shadow 0.2s, background 0.2s;
+        }
+        .ai-fab:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 16px 32px rgba(37, 99, 235, 0.32);
+            background: linear-gradient(135deg, #1D4ED8, #1E40AF);
+        }
+
+        .ai-fab-badge {
+            width: 26px;
+            height: 26px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.16);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .ai-chat-window {
+            position: fixed;
+            bottom: 86px;
+            right: 24px;
+            width: 380px;
+            max-width: calc(100vw - 32px);
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 22px;
+            box-shadow: 0 24px 48px rgba(15, 23, 42, 0.16);
+            z-index: 2500;
+            display: none;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .ai-chat-window.open { display: flex; }
+
+        .ai-chat-header {
+            background: linear-gradient(135deg, #0F172A, #1E3A8A);
+            color: white;
+            padding: 16px 18px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .ai-chat-messages {
+            padding: 16px;
+            height: 310px;
+            overflow-y: auto;
+            background: #F8FAFC;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .msg {
+            max-width: 86%;
+            padding: 10px 14px;
+            border-radius: 14px;
+            font-size: 13.5px;
+            line-height: 1.45;
+            white-space: pre-line;
+        }
+        .msg.bot {
+            background: white;
+            border: 1px solid var(--border);
+            color: var(--text-dark);
+            align-self: flex-start;
+        }
+        .msg.user {
+            background: var(--primary);
+            color: white;
+            align-self: flex-end;
+        }
+
+        .ai-quick-prompts {
+            display: flex;
+            gap: 6px;
+            padding: 8px 12px;
+            background: #F8FAFC;
+            border-top: 1px solid var(--border);
+            overflow-x: auto;
+        }
+        .quick-chip {
+            background: var(--primary-light);
+            color: var(--primary-dark);
+            border: 1px solid #BFDBFE;
+            border-radius: 20px;
+            padding: 5px 11px;
+            font-size: 11.5px;
+            font-weight: 700;
+            white-space: nowrap;
+            cursor: pointer;
+        }
+
+        .ai-chat-input {
+            display: flex;
+            padding: 10px 12px;
+            gap: 8px;
+            background: white;
+            border-top: 1px solid var(--border);
+        }
+        .ai-chat-input input {
+            flex: 1;
+            border: 1.5px solid var(--border);
+            border-radius: 10px;
+            padding: 9px 12px;
+            font-size: 13.5px;
+            outline: none;
+        }
+        .ai-chat-input input:focus { border-color: var(--primary); }
+
+        @media (max-width: 900px) {
+            .auth-card, .grid-2, .grid-3, .grid-4, .hero-box, .mockup-shell, .pipeline {
+                grid-template-columns: 1fr;
+            }
+            .nav-links { display: none; }
+            h1 { font-size: 34px; }
+            h2 { font-size: 26px; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ================= 1. KIRISH OYNASI ================= -->
+    <div id="auth-screen">
+        <div class="auth-card">
+            <div class="faceid-panel">
+                <span style="background: rgba(255,255,255,0.18); padding: 5px 14px; border-radius: 20px; font-size: 12px; font-weight: 700;">REAL AI FACE DETECTION</span>
+                <h2 style="font-size: 24px; margin-top: 12px; margin-bottom: 4px; color: white;">Face ID Skaner</h2>
+                <p style="font-size: 13.5px; color: #DBEAFE;">Neyrotarmoq yuzingizni va 6 ta asosiy nuqtani aniqlaydi</p>
+
+                <div class="camera-box">
+                    <svg id="face-placeholder" width="80" height="80" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.6)" stroke-width="1.5">
+                        <path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/>
+                        <circle cx="12" cy="10" r="3"/>
+                        <path d="M7 18a5 5 0 0 1 10 0"/>
+                    </svg>
+                    <video id="webcam" autoplay playsinline></video>
+                    <canvas id="auth-canvas"></canvas>
+                </div>
+
+                <button class="btn-face" id="start-face-btn" onclick="startRealAuthFaceID()">AI Face ID ni yoqish</button>
+                <div class="ai-progress-wrap" id="ai-progress-wrap">
+                    <div class="ai-progress-bar" id="ai-progress-bar"></div>
+                </div>
+                <div style="font-size: 13px; margin-top: 12px; color: #DBEAFE; min-height: 22px;" id="face-status">Kamera kutish rejimida...</div>
+            </div>
+
+            <div class="login-panel">
+                <h3 style="font-size: 22px; margin-bottom: 6px;">Tizimga kirish</h3>
+                <p style="font-size: 14px; color: var(--text-muted); margin-bottom: 24px;">Admin login va parol orqali kiring</p>
+
+                <form onsubmit="handleLogin(event)">
+                    <div class="form-group">
+                        <label>Login</label>
+                        <input type="text" id="username" value="admin" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Parol</label>
+                        <input type="password" id="password" value="12345" required>
+                    </div>
+                    <button type="submit" class="btn-login">Kirish</button>
+                    <div id="login-error" style="color: var(--danger); font-size: 13px; font-weight: 600; margin-top: 10px; display: none;">
+                        Login yoki parol noto‘g‘ri! (admin / 12345)
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= 2. ASOSIY VEB-SAYT ================= -->
+    <div id="main-site">
+        <header>
+            <div class="nav-container">
+                <a href="#top" class="brand">
+                    <div class="brand-icon">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                            <path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/>
+                            <circle cx="12" cy="10" r="3"/>
+                            <path d="M7 18a5 5 0 0 1 10 0"/>
+                        </svg>
+                    </div>
+                    <span>EduFace AI <small style="font-weight:500; color:var(--text-muted); font-size:12px;">SCHOOL BIOMETRICS</small></span>
+                </a>
+                <nav class="nav-links">
+                    <a href="#muammo">Muammo</a>
+                    <a href="#yechim">Yechim</a>
+                    <a href="#arxitektura">Arxitektura</a>
+                    <a href="#kiosk">Boshqaruv Paneli</a>
+                    <a href="#integratsiya">Integratsiya</a>
+                    <a href="#roi">ROI va Smeta</a>
+                    <span class="pill pill-green" id="auth-method-badge">✓ Tasdiqlangan</span>
+                </nav>
+            </div>
+        </header>
+
+        <div class="container" id="top">
+
+            <!-- FAQAT VAQTI KELGANDA CHIQADIGAN BAYRAM ESLATMASI -->
+            <div class="holiday-alert-banner" id="holiday-alert-banner">
+                <div class="holiday-banner-left">
+                    <div class="holiday-icon-box">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                            <rect x="3" y="4" width="18" height="18" rx="2"/>
+                            <path d="M16 2v4M8 2v4M3 10h18"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <div style="font-size: 14px; font-weight: 800;" id="holiday-alert-title"></div>
+                        <div style="font-size: 13px; color: var(--text-dark);" id="holiday-alert-msg"></div>
+                    </div>
+                </div>
+                <button class="quick-chip" style="padding: 7px 13px; font-size: 12px;" onclick="openHolidayReminderInChat()">Tabrikni ko‘rish</button>
+            </div>
+
+            <!-- HERO -->
+            <section style="padding-top: 32px;">
+                <div class="hero-box">
+                    <div>
+                        <span class="badge">AI Biometrik Ekotizim</span>
+                        <h1>EduFace AI</h1>
+                        <h3 style="font-size: 22px; color: var(--primary); margin-bottom: 16px;">Yuzni aniqlash va davomatni avtomatlashtirish tizimi</h3>
+                        <p class="subtitle" style="margin-bottom: 32px;">Maktab, o‘quv markazi va universitetlar uchun: davomat, turniket, ota-onaga Telegram xabari va boshqaruv paneli bir tizimda.</p>
+                        <div class="grid-3">
+                            <div class="card" style="padding: 18px;">
+                                <div class="stat-big" style="font-size: 30px;">0.2 s</div>
+                                <p>Biometrik tanib olish</p>
+                            </div>
+                            <div class="card" style="padding: 18px;">
+                                <div class="stat-big" style="font-size: 30px;">99.8%</div>
+                                <p>Neyrotarmoq aniqligi</p>
+                            </div>
+                            <div class="card" style="padding: 18px;">
+                                <div class="stat-big" style="font-size: 30px;">100%</div>
+                                <p>Qog‘ozsiz hisobot</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="hero-logo-card">
+                        <div class="scan-frame">
+                            <div class="scan-line"></div>
+                            <svg width="68" height="68" viewBox="0 0 24 24" fill="white">
+                                <circle cx="12" cy="8" r="4"/>
+                                <path d="M4 20c0-4 4-6 8-6s8 2 8 6"/>
+                            </svg>
+                        </div>
+                        <p style="margin-top: 22px; font-weight: 700; letter-spacing: 1px;">FACE ID SCANNER ACTIVE</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- MUAMMO -->
+            <section id="muammo">
+                <span class="badge">Muammo</span>
+                <h2>Eski tizimlarning 4 asosiy muammosi</h2>
+                <div class="grid-4">
+                    <div class="card">
+                        <div class="stat-big stat-danger">20%</div>
+                        <h3>10 daqiqa yo‘qotish</h3>
+                        <p>Har dars boshida ismlar chaqirilib, jurnal qo‘lda to‘ldiriladi. Yiliga 120 soat isrof bo‘ladi.</p>
+                    </div>
+                    <div class="card">
+                        <div class="stat-big stat-danger">18%</div>
+                        <h3>Karta aldovi</h3>
+                        <p>RFID va magnit kartalar o‘rtoqqa beriladi yoki yo‘qoladi. Haqiqiy shaxs tekshirilmaydi.</p>
+                    </div>
+                    <div class="card">
+                        <div class="stat-big stat-danger">74%</div>
+                        <h3>Ota-ona bexabar</h3>
+                        <p>Farzand kelmaganini ota-ona chorak oxirida yoki dars qoldirish xronik bo‘lganda biladi.</p>
+                    </div>
+                    <div class="card">
+                        <div class="stat-big stat-danger">12%</div>
+                        <h3>Daromad yo‘qotish</h3>
+                        <p>Kechikkan to‘lovlar va nazoratsizlik sababli xususiy markazlar daromadi kamayadi.</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- YECHIM -->
+            <section id="yechim">
+                <span class="badge">Yechim</span>
+                <h2>Kontaktsiz, sun’iy intellektli nazorat</h2>
+                <div class="grid-3">
+                    <div class="card">
+                        <h3>0.2 soniyali reaksiya</h3>
+                        <p>Kadrdagi 5 tagacha yuzni bir vaqtda aniqlaydi va navbatsiz o‘tkazadi.</p>
+                    </div>
+                    <div class="card">
+                        <h3>Telegram va SMS xabar</h3>
+                        <p>Ota-onaga o‘quvchi kirgani haqida real vaqtda surat bilan xabar boradi.</p>
+                    </div>
+                    <div class="card">
+                        <h3>LMS / CRM sinxronizatsiya</h3>
+                        <p>eMaktab (Kundalik), HEMIS, Modme va 1C bilan ikki tomonlama almashinuv.</p>
+                    </div>
+                </div>
+                <div class="pipeline">
+                    <div class="pipe-step"><strong>45 ms</strong><span>01. Deteksiya</span></div>
+                    <div class="pipe-step"><strong>60 ms</strong><span>02. Liveness</span></div>
+                    <div class="pipe-step"><strong>35 ms</strong><span>03. Vektor qidiruv</span></div>
+                    <div class="pipe-step"><strong>50 ms</strong><span>04. Turniket + bot</span></div>
+                </div>
+            </section>
+
+            <!-- ARXITEKTURA -->
+            <section id="arxitektura">
+                <span class="badge">Arxitektura</span>
+                <h2>Gibrid topologiya: Edge + Bulut</h2>
+                <div class="grid-3">
+                    <div class="card">
+                        <h3>1. Perimetr: Edge AI terminal</h3>
+                        <ul class="clean-list">
+                            <li>Sony Starvis WDR 1080p kamera</li>
+                            <li>Infraqizil tungi ko‘rish</li>
+                            <li>Oflayn SQLite kesh xotira</li>
+                            <li>Wiegand / RS485 kontroller</li>
+                        </ul>
+                    </div>
+                    <div class="card">
+                        <h3>2. Neyrotarmoq: lokal inference</h3>
+                        <ul class="clean-list">
+                            <li>NPU 6 TOPS hisoblash chipi</li>
+                            <li>512 o‘lchamli yuz vektori</li>
+                            <li>Xavfsizlik: surat saqlanmaydi</li>
+                            <li>100,000 foydalanuvchi bazasi</li>
+                        </ul>
+                    </div>
+                    <div class="card">
+                        <h3>3. Markaz: Cloud va API</h3>
+                        <ul class="clean-list">
+                            <li>TLS 1.3 shifrlangan oqim</li>
+                            <li>Kundalik va HEMIS webhook</li>
+                            <li>Ko‘p filialli sinxronizatsiya</li>
+                            <li>Telegram bot (99.9% uptime)</li>
+                        </ul>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ================= INTERAKTIV ADMIN PANEL ================= -->
+            <section id="kiosk">
+                <span class="badge">Kiosk HUD & Boshqaruv Paneli</span>
+                <h2>O‘quvchini kutib oluvchi ekran va 3-rakursli skaner</h2>
+                <p style="color: var(--text-muted); margin-top: -20px; margin-bottom: 24px; font-size: 15px;">
+                    Chap menyudagi istalgan bo‘limni bosing — unga tegishli oynalar shu yerning o‘zida ko‘rinadi:
+                </p>
+
+                <div class="mockup-shell">
+                    <div class="mockup-sidebar">
+                        <div class="menu-item" onclick="openMockupTab('m-dashboard', this)">Dashboard</div>
+                        <div class="menu-item" onclick="openMockupTab('m-davomat', this)">Davomat Jurnali</div>
+                        <div class="menu-item active" onclick="openMockupTab('m-oquvchilar', this)">O‘quvchilar Bazasi</div>
+                        <div class="menu-item" onclick="openMockupTab('m-guruhlar', this)">Guruhlar & Jadval</div>
+                        <div class="menu-item" onclick="openMockupTab('m-terminal', this)">Face ID Terminal</div>
+                        <div class="menu-item" onclick="openMockupTab('m-sozlamalar', this)">Sozlamalar</div>
+                    </div>
+
+                    <div class="mockup-body">
+                        <div id="m-dashboard" class="mockup-tab-panel">
+                            <span class="pill pill-blue">UMUMIY STATISTIKA • BUGUN</span>
+                            <h3 style="font-size: 22px; margin: 10px 0 20px;">Maktab bo‘yicha jonli ko‘rsatkichlar</h3>
+                            <div class="grid-2" style="margin-bottom: 18px;">
+                                <div class="info-box-row">
+                                    <div style="font-size: 12.5px; color: var(--text-muted); font-weight: 700;">JAMI O‘QUVCHILAR</div>
+                                    <div style="font-size: 28px; font-weight: 800; color: var(--primary);">1,248 nafar</div>
+                                </div>
+                                <div class="info-box-row">
+                                    <div style="font-size: 12.5px; color: var(--text-muted); font-weight: 700;">BUGUN KELGANLAR</div>
+                                    <div style="font-size: 28px; font-weight: 800; color: var(--success);">1,180 (94.5%)</div>
+                                </div>
+                                <div class="info-box-row">
+                                    <div style="font-size: 12.5px; color: var(--text-muted); font-weight: 700;">KECHIKKANLAR (+5 DAQ)</div>
+                                    <div style="font-size: 28px; font-weight: 800; color: var(--warning);">38 (3.0%)</div>
+                                </div>
+                                <div class="info-box-row">
+                                    <div style="font-size: 12.5px; color: var(--text-muted); font-weight: 700;">SABABSIZ KELMAGAN</div>
+                                    <div style="font-size: 28px; font-weight: 800; color: var(--danger);">30 (2.5%)</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="m-davomat" class="mockup-tab-panel">
+                            <span class="pill pill-green">JONLI JURNAL</span>
+                            <h3 style="font-size: 20px; margin: 8px 0 16px;">Bugungi kirish-chiqish qaydlari</h3>
+                            <div class="table-wrap">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>O‘quvchi</th>
+                                            <th>Sinf / Guruh</th>
+                                            <th>Kirish vaqti</th>
+                                            <th>AI Moslik</th>
+                                            <th>Holat</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                            <td><strong>Azizbek Rahimov</strong></td>
+                                            <td>IELTS Intensive 10-A</td>
+                                            <td>07:58:14</td>
+                                            <td>98.4%</td>
+                                            <td><span class="pill pill-green">O‘z vaqtida</span></td>
+                                        </tr>
+                                        <tr>
+                                            <td><strong>Madina Karimova</strong></td>
+                                            <td>9-A</td>
+                                            <td>08:02:11</td>
+                                            <td>99.8%</td>
+                                            <td><span class="pill pill-green">Kelgan</span></td>
+                                        </tr>
+                                        <tr>
+                                            <td><strong>Jasur Axmedov</strong></td>
+                                            <td>9-A</td>
+                                            <td>08:21:40</td>
+                                            <td>99.2%</td>
+                                            <td><span class="pill pill-yellow">Kechikdi +16 daq</span></td>
+                                        </tr>
+                                        <tr>
+                                            <td><strong>Shahnoza Nosirova</strong></td>
+                                            <td>9-A</td>
+                                            <td>—</td>
+                                            <td>—</td>
+                                            <td><span class="pill pill-red">Kelmagan</span></td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <div id="m-oquvchilar" class="mockup-tab-panel active">
+                            <div class="grid-2" style="align-items: center;">
+                                <div>
+                                    <span class="pill pill-green">TASDIQLANGAN</span>
+                                    <h3 style="font-size: 22px; margin-top: 12px; margin-bottom: 4px;">Azizbek Rahimov Nodir o‘g‘li</h3>
+                                    <p style="font-size: 14.5px; margin-bottom: 18px;">ID: <strong>#EDU-884</strong> • Guruh: IELTS Intensive 10-A</p>
+
+                                    <div class="info-box-row">
+                                        <strong>Ovozli salomlashish:</strong> "Xush kelibsiz, Azizbek!"
+                                    </div>
+                                    <div class="info-box-row">
+                                        <strong>Tug‘ilgan kun:</strong> Tabrik banneri va maxsus musiqa yangraydi.
+                                    </div>
+                                    <div class="info-box-row">
+                                        <strong>Kechikish nazorati:</strong> 5 daqiqa o‘tsa sariq belgi va dalolatnoma tuziladi.
+                                    </div>
+                                </div>
+
+                                <div class="scan-preview-card">
+                                    <span class="pill pill-blue">LIVE 60 FPS • AI SCAN</span>
+                                    <div class="match-circle">98.4% MATCH</div>
+                                    <p style="font-size: 14px;">Masofa: <strong>65 sm</strong> • Yorug‘lik: <strong>A'lo</strong></p>
+                                    <div style="display: flex; gap: 10px; margin-top: 18px; flex-wrap: wrap; justify-content: center;">
+                                        <span class="pill pill-green">Front 0° ✓</span>
+                                        <span class="pill pill-blue">Chap -45°</span>
+                                        <span class="pill" style="background: #E2E8F0; color: var(--text-dark);">O‘ng +45°</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="m-guruhlar" class="mockup-tab-panel">
+                            <span class="pill pill-blue">DARS JADVALI & XONALAR</span>
+                            <h3 style="font-size: 20px; margin: 8px 0 18px;">Xonalar kesimida jonli nazorat</h3>
+                            <div class="grid-3">
+                                <div class="info-box-row" style="border-left: 4px solid var(--success);">
+                                    <span class="pill pill-green">Dars jarayonida</span>
+                                    <h4 style="margin: 8px 0 4px;">101-xona (Fizika lab)</h4>
+                                    <p style="font-size: 13px;">10-A sinf • O. Mahmudov</p>
+                                </div>
+                                <div class="info-box-row" style="border-left: 4px solid var(--success);">
+                                    <span class="pill pill-green">Dars jarayonida</span>
+                                    <h4 style="margin: 8px 0 4px;">204-xona (Informatika)</h4>
+                                    <p style="font-size: 13px;">11-B sinf • D. Rustamov</p>
+                                </div>
+                                <div class="info-box-row" style="border-left: 4px solid var(--text-muted);">
+                                    <span class="pill" style="background:#E2E8F0;">Bo‘sh xona</span>
+                                    <h4 style="margin: 8px 0 4px;">302-xona (Kimyo)</h4>
+                                    <p style="font-size: 13px;">Keyingi dars 11:30 da</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="m-terminal" class="mockup-tab-panel">
+                            <div class="grid-2" style="align-items: center;">
+                                <div class="kiosk-live-box">
+                                    <video id="kiosk-webcam" autoplay playsinline></video>
+                                    <canvas id="kiosk-canvas"></canvas>
+                                    <div id="kiosk-overlay-ui" style="z-index: 3; text-align: center; padding: 16px;">
+                                        <button class="btn-face" onclick="startKioskRealAI()">Jonli AI Skanerni Yoqish</button>
+                                        <p style="font-size: 12px; color: #94A3B8; margin-top: 10px;">Kamerada real yuzni aniqlaydi</p>
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <span class="pill pill-green">AI READY • MEDIAPIPE ENGINE</span>
+                                    <h3 style="font-size: 20px; margin: 10px 0;">Kiosk #01 Jonli Tahlil</h3>
+                                    <div class="info-box-row">
+                                        <strong>Holat:</strong> <span id="kiosk-face-status">Kutilmoqda...</span>
+                                    </div>
+                                    <div class="info-box-row">
+                                        <strong>Ishonchlilik:</strong> <span id="kiosk-confidence" style="color: var(--primary); font-weight: 800;">—</span>
+                                    </div>
+                                    <div class="info-box-row">
+                                        <strong>So‘nggi kirgan:</strong> Madina Karimova (99.1%)
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="m-sozlamalar" class="mockup-tab-panel">
+                            <span class="pill pill-blue">TIZIM KONFIGURATSIYASI</span>
+                            <h3 style="font-size: 20px; margin: 8px 0 18px;">Biometriya va bayram eslatmalari sozlamalari</h3>
+                            <div class="info-box-row" style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
+                                <span><strong>Bayram eslatma rejimi:</strong> Faqat bayram kuni yoki 3 kun qolganda faollashadi</span>
+                                <span class="pill pill-green">FAOL (0–3 KUN)</span>
+                            </div>
+                            <div class="info-box-row" style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
+                                <span><strong>Sana tekshiruvi (test uchun):</strong></span>
+                                <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                                    <input type="date" id="sim-date-input" onchange="applySimulatedDate()" style="padding:6px 10px; border:1px solid var(--border); border-radius:8px; font-size:13px;">
+                                    <button class="quick-chip" onclick="resetSimulatedDate()">Haqiqiy sana</button>
+                                </div>
+                            </div>
+                            <div class="info-box-row" style="display: flex; justify-content: space-between; align-items: center;">
+                                <span><strong>eMaktab (Kundalik) & HEMIS avtomatik sinxronizatsiya</strong></span>
+                                <span class="pill pill-green">FAOL</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- INTEGRATSIYA -->
+            <section id="integratsiya">
+                <span class="badge">Integratsiya</span>
+                <h2>Open API va webhooklar</h2>
+                <div class="grid-4">
+                    <div class="card">
+                        <span class="pill pill-blue">eM</span>
+                        <h3 style="margin-top:12px;">eMaktab (Kundalik)</h3>
+                        <p>Turniketdan o‘tganda elektron jurnalga davomat belgisi avtomatik qo‘yiladi.</p>
+                    </div>
+                    <div class="card">
+                        <span class="pill pill-blue">HM</span>
+                        <h3 style="margin-top:12px;">HEMIS (OTM)</h3>
+                        <p>Talaba va o‘qituvchilarning darsga qatnashuvi to‘g‘ridan-to‘g‘ri uzatiladi.</p>
+                    </div>
+                    <div class="card">
+                        <span class="pill pill-blue">MO</span>
+                        <h3 style="margin-top:12px;">Modme CRM</h3>
+                        <p>Dars to‘lovlari hisobi bilan bog‘langan avtomatik tekshiruv moduli.</p>
+                    </div>
+                    <div class="card">
+                        <span class="pill pill-blue">1C</span>
+                        <h3 style="margin-top:12px;">1C Buxgalteriya</h3>
+                        <p>Haqiqiy ishlagan soatlar bo‘yicha oylik jadval (T-13) shakllanadi.</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ROI VA SMETA -->
+            <section id="roi">
+                <span class="badge">Iqtisodiy Samara (ROI)</span>
+                <h2>64 kunda o‘zini to‘liq oqlaydi</h2>
+                <div class="grid-4">
+                    <div class="card">
+                        <div class="stat-big stat-success">+290.4 mln</div>
+                        <h3>Yillik sof samara</h3>
+                        <p>500 o‘quvchili o‘quv markazi misolida</p>
+                    </div>
+                    <div class="card">
+                        <div class="stat-big">830%</div>
+                        <h3>Yillik ROI</h3>
+                        <p>Texnik xizmat xarajatlari chegirilgan</p>
+                    </div>
+                    <div class="card">
+                        <div class="stat-big">$2,825</div>
+                        <h3>Dastlabki xarajat</h3>
+                        <p>Apparat va to‘liq montaj ishlari</p>
+                    </div>
+                    <div class="card">
+                        <div class="stat-big stat-success">+24.2 mln</div>
+                        <h3>Oylik samara</h3>
+                        <p>Tushum saqlash, vaqt va SMS tejami</p>
+                    </div>
+                </div>
+            </section>
+
+        </div>
+
+        <footer>
+            <div class="footer-inner">
+                <div>
+                    <h3 style="font-size: 22px; margin-bottom: 6px;">EduFace AI</h3>
+                    <p style="color: #94A3B8; font-size: 14px;">Yuzni aniqlash va davomatni avtomatlashtirish tizimi</p>
+                </div>
+                <div style="text-align: right;">
+                    <p style="font-weight: 600; margin-bottom: 4px;">Aloqa: admin@eduface.uz</p>
+                    <p style="color: #93C5FD; font-weight: 600;">Telegram: @eduface_support</p>
+                </div>
+            </div>
+        </footer>
+
+        <!-- ================= 3. JIDDIY AI YORDAMCHI WIDGET ================= -->
+        <button class="ai-fab" onclick="toggleAIChat()" aria-label="AI Yordamchi">
+            <span class="ai-fab-badge">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                    <rect x="4" y="4" width="16" height="16" rx="4"/>
+                    <circle cx="9.5" cy="11" r="1.2" fill="currentColor" stroke="none"/>
+                    <circle cx="14.5" cy="11" r="1.2" fill="currentColor" stroke="none"/>
+                    <path d="M9 15.5h6" stroke-linecap="round"/>
+                    <path d="M12 2v2" stroke-linecap="round"/>
+                </svg>
+            </span>
+            <span>AI Yordamchi</span>
+        </button>
+
+        <div class="ai-chat-window" id="ai-chat-window">
+            <div class="ai-chat-header">
+                <div style="display:flex; align-items:center; gap:10px;">
+                    <span class="ai-fab-badge" style="background: rgba(255,255,255,0.14); width:32px; height:32px;">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                            <rect x="4" y="4" width="16" height="16" rx="4"/>
+                            <circle cx="9.5" cy="11" r="1.2" fill="currentColor" stroke="none"/>
+                            <circle cx="14.5" cy="11" r="1.2" fill="currentColor" stroke="none"/>
+                            <path d="M9 15.5h6" stroke-linecap="round"/>
+                        </svg>
+                    </span>
+                    <div>
+                        <div style="font-weight: 800; font-size: 14.5px;">EduFace AI Analitika</div>
+                        <div style="font-size: 11px; color: #BFDBFE;">Davomat, statistika va sana nazorati</div>
+                    </div>
+                </div>
+                <button onclick="toggleAIChat()" style="background:none; border:none; color:white; font-size:18px; cursor:pointer;">✕</button>
+            </div>
+
+            <div class="ai-chat-messages" id="ai-messages">
+                <div class="msg bot">Assalomu alaykum. EduFace AI tizimi tayyor. Davomat, kechikkanlar, ROI yoki smeta bo‘yicha so‘rang. Bayram eslatmasi faqat o‘sha sana kelganda (yoki 3 kun qolganda) avtomatik ishga tushadi.</div>
+            </div>
+
+            <div class="ai-quick-prompts">
+                <button class="quick-chip" onclick="askAI('Bugungi davomat statistikasi')">Bugungi statistika</button>
+                <button class="quick-chip" onclick="askAI('Bugun yoki yaqin kunlarda bayram bormi?')">Sana tekshiruvi</button>
+                <button class="quick-chip" onclick="askAI('ROI va smeta qancha?')">ROI va Smeta</button>
+            </div>
+
+            <form class="ai-chat-input" onsubmit="handleChatSubmit(event)">
+                <input type="text" id="ai-input" placeholder="Savolingizni yozing..." required>
+                <button type="submit" class="btn-login" style="width:auto; padding:9px 14px; margin:0; font-size:13px;">Yuborish</button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const holidays = [
+            { month: 12, day: 8, name: "O‘zbekiston Respublikasi Konstitutsiyasi kuni", greeting: "Konstitutsiya bayrami muborak bo‘lsin! Barcha o‘quvchi va ustozlarga sihat-salomatlik, tinchlik va muvaffaqiyat tilaymiz." },
+            { month: 12, day: 31, name: "Yangi yil bayrami", greeting: "Yangi yil muborak bo‘lsin! Yangi yilda yangi marralar va yuqori natijalar tilaymiz." },
+            { month: 1, day: 14, name: "Vatan himoyachilari kuni", greeting: "14-yanvar — Vatan himoyachilari kuni bilan chin qalbdan tabriklaymiz!" },
+            { month: 2, day: 14, name: "14-fevral maxsus sanasi", greeting: "14-fevral sanasi munosabati bilan jamoa va o‘quvchilarga samimiy tabriklar yo‘llanadi." },
+            { month: 3, day: 8, name: "Xalqaro xotin-qizlar kuni (8-mart)", greeting: "8-mart bayrami bilan aziz ustozlar, onaxonlar va qizlarimizni tabriklaymiz!" },
+            { month: 3, day: 21, name: "Navro‘z umumxalq bayrami", greeting: "Navro‘zi olam muborak bo‘lsin! Bahoriy yangilanish, fayz va baraka tilaymiz." },
+            { month: 5, day: 9, name: "Xotira va qadrlash kuni", greeting: "9-may — Xotira va qadrlash kuni munosabati bilan chuqur hurmat bildiramiz." },
+            { month: 9, day: 1, name: "Mustaqillik kuni", greeting: "Mustaqillik bayrami muborak bo‘lsin! Vatanimiz ravnaqi va yangi o‘quv yilida zafarlar tilaymiz." },
+            { month: 10, day: 1, name: "O‘qituvchi va murabbiylar kuni", greeting: "1-oktabr — Ustoz va murabbiylar kuni bilan barcha ustozlarni tabriklaymiz!" }
+        ];
+
+        const eduFaceData = {
+            totalStudents: 1248,
+            presentCount: 1180,
+            presentRate: "94.5%",
+            lateCount: 38,
+            lateRate: "3.0%",
+            absentCount: 30,
+            absentRate: "2.5%",
+            lateStudents: [
+                { name: "Jasur Axmedov", class: "9-A", time: "08:21:40", delay: "+16 daq" }
+            ],
+            absentStudents: [
+                { name: "Shahnoza Nosirova", class: "9-A", reason: "Sababsiz" }
+            ],
+            branches: [
+                "Bosh kampus (Yunusobod): 96.8% (1,280 o‘quvchi)",
+                "Chilonzor filiali: 94.2% (850 o‘quvchi)",
+                "Samarqand filiali: 95.1% (640 o‘quvchi)"
+            ],
+            roi: "64 kunda o‘zini oqlaydi. Yillik sof samara: +290.4 mln so‘m, ROI: 830%, oylik samara: +24.2 mln so‘m.",
+            smeta: "Taxminan $2,825 (IP kameralar $350, AI server + RTX 4060 $1,250, Tripod turniket $950, Rele va tarmoq $275).",
+            integrations: "eMaktab (Kundalik), HEMIS, Modme CRM va 1C Buxgalteriya."
+        };
+
+        let simulatedDate = null;
+        let autoRemindedForKey = null;
+
+        function getActiveDate() {
+            if (simulatedDate) return simulatedDate;
+            const now = new Date();
+            return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        }
+
+        // Faqat vaqti kelganda (bugun yoki yaqin 3 kun ichida) bayram qaytaradi
+        function getDueHolidayReminder(leadDays = 3) {
+            const active = getActiveDate();
+            const year = active.getFullYear();
+
+            const dueList = holidays.map(h => {
+                let target = new Date(year, h.month - 1, h.day);
+                if (target < active) {
+                    target = new Date(year + 1, h.month - 1, h.day);
+                }
+                const diffDays = Math.round((target - active) / (1000 * 60 * 60 * 24));
+                return {
+                    ...h,
+                    diffDays,
+                    dateLabel: `${String(h.day).padStart(2, '0')}.${String(h.month).padStart(2, '0')}`
+                };
+            })
+            .filter(item => item.diffDays >= 0 && item.diffDays <= leadDays)
+            .sort((a, b) => a.diffDays - b.diffDays);
+
+            return dueList.length > 0 ? dueList[0] : null;
+        }
+
+        function refreshHolidayTimeTriggers() {
+            const due = getDueHolidayReminder(3);
+            const banner = document.getElementById('holiday-alert-banner');
+            const titleEl = document.getElementById('holiday-alert-title');
+            const msgEl = document.getElementById('holiday-alert-msg');
+
+            if (!due) {
+                banner.classList.remove('active', 'upcoming');
+                return;
+            }
+
+            banner.classList.add('active');
+            if (due.diffDays === 0) {
+                banner.classList.remove('upcoming');
+                titleEl.textContent = `BUGUN BAYRAM (${due.dateLabel}): ${due.name}`;
+                msgEl.textContent = due.greeting;
+            } else {
+                banner.classList.add('upcoming');
+                titleEl.textContent = `BAYRAM VAQTI YAQINLASHDI (${due.dateLabel} — ${due.diffDays} kun qoldi): ${due.name}`;
+                msgEl.textContent = due.greeting;
+            }
+
+            const active = getActiveDate();
+            const triggerKey = `${active.getFullYear()}-${active.getMonth()+1}-${active.getDate()}-${due.month}-${due.day}`;
+            if (autoRemindedForKey !== triggerKey && document.getElementById('main-site').classList.contains('visible')) {
+                autoRemindedForKey = triggerKey;
+                const timePhrase = due.diffDays === 0 ? "Bugun" : `${due.diffDays} kundan keyin (${due.dateLabel})`;
+                appendMsg(`Eslatma (${timePhrase}): ${due.name}.\nTabrik matni: ${due.greeting}`, 'bot');
+            }
+        }
+
+        function openHolidayReminderInChat() {
+            const due = getDueHolidayReminder(3);
+            document.getElementById('ai-chat-window').classList.add('open');
+            if (due) {
+                appendMsg(`${due.dateLabel} — ${due.name}\n\nTabrik matni:\n"${due.greeting}"`, 'bot');
+            }
+        }
+
+        function applySimulatedDate() {
+            const val = document.getElementById('sim-date-input').value;
+            if (!val) return;
+            const [y, m, d] = val.split('-').map(Number);
+            simulatedDate = new Date(y, m - 1, d);
+            autoRemindedForKey = null;
+            refreshHolidayTimeTriggers();
+        }
+
+        function resetSimulatedDate() {
+            simulatedDate = null;
+            document.getElementById('sim-date-input').value = '';
+            autoRemindedForKey = null;
+            refreshHolidayTimeTriggers();
+        }
+
+        let videoStream = null;
+        let kioskStream = null;
+        let authAnimationId = null;
+        let kioskAnimationId = null;
+
+        function unlockSite(methodText) {
+            if (authAnimationId) cancelAnimationFrame(authAnimationId);
+            if (videoStream) {
+                videoStream.getTracks().forEach(track => track.stop());
+                videoStream = null;
+            }
+            document.getElementById('auth-method-badge').textContent = methodText;
+            document.getElementById('auth-screen').classList.add('hidden');
+            document.getElementById('main-site').classList.add('visible');
+            refreshHolidayTimeTriggers();
+        }
+
+        function handleLogin(e) {
+            e.preventDefault();
+            const user = document.getElementById('username').value.trim();
+            const pass = document.getElementById('password').value.trim();
+            const errorEl = document.getElementById('login-error');
+
+            if (user === 'admin' && pass === '12345') {
+                errorEl.style.display = 'none';
+                unlockSite('✓ Admin (Parol orqali)');
+            } else {
+                errorEl.style.display = 'block';
+            }
+        }
+
+        function drawAIDetection(ctx, canvas, detections) {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            if (!detections || detections.length === 0) return;
+
+            detections.forEach(det => {
+                const box = det.boundingBox;
+                const x = box.xCenter * canvas.width - (box.width * canvas.width) / 2;
+                const y = box.yCenter * canvas.height - (box.height * canvas.height) / 2;
+                const w = box.width * canvas.width;
+                const h = box.height * canvas.height;
+
+                ctx.strokeStyle = '#34D399';
+                ctx.lineWidth = 3;
+                ctx.strokeRect(x, y, w, h);
+
+                if (det.landmarks) {
+                    ctx.fillStyle = '#60A5FA';
+                    det.landmarks.forEach(pt => {
+                        ctx.beginPath();
+                        ctx.arc(pt.x * canvas.width, pt.y * canvas.height, 3, 0, 2 * Math.PI);
+                        ctx.fill();
+                    });
+                }
+            });
+        }
+
+        async function startRealAuthFaceID() {
+            const video = document.getElementById('webcam');
+            const canvas = document.getElementById('auth-canvas');
+            const ctx = canvas.getContext('2d');
+            const placeholder = document.getElementById('face-placeholder');
+            const status = document.getElementById('face-status');
+            const btn = document.getElementById('start-face-btn');
+            const progressWrap = document.getElementById('ai-progress-wrap');
+            const progressBar = document.getElementById('ai-progress-bar');
+
+            btn.disabled = true;
+            status.textContent = "Kamera va AI model yuklanmoqda...";
+
+            try {
+                videoStream = await navigator.mediaDevices.getUserMedia({ video: true });
+                video.srcObject = videoStream;
+                video.style.display = 'block';
+                placeholder.style.display = 'none';
+                progressWrap.style.display = 'block';
+
+                await new Promise(res => video.onloadedmetadata = res);
+                canvas.width = video.videoWidth;
+                canvas.height = video.videoHeight;
+
+                const faceDetection = new FaceDetection({
+                    locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/face_detection/${file}`
+                });
+                faceDetection.setOptions({ model: 'short', minDetectionConfidence: 0.65 });
+
+                let verifiedFrames = 0;
+                const requiredFrames = 25;
+
+                faceDetection.onResults((results) => {
+                    drawAIDetection(ctx, canvas, results.detections);
+                    if (results.detections && results.detections.length > 0) {
+                        const score = Math.round(results.detections[0].score[0] * 100);
+                        verifiedFrames++;
+                        const pct = Math.min(100, Math.round((verifiedFrames / requiredFrames) * 100));
+                        progressBar.style.width = pct + '%';
+                        status.textContent = `Yuz aniqlandi (${score}%) • Tekshirilmoqda: ${pct}%`;
+
+                        if (verifiedFrames >= requiredFrames) {
+                            unlockSite(`✓ Real AI Face ID (${score}%)`);
+                        }
+                    } else {
+                        verifiedFrames = Math.max(0, verifiedFrames - 1);
+                        progressBar.style.width = Math.round((verifiedFrames / requiredFrames) * 100) + '%';
+                        status.textContent = "Yuz topilmadi — kamera qarshisiga qarang";
+                    }
+                });
+
+                async function detectLoop() {
+                    if (!videoStream) return;
+                    if (video.readyState >= 2) {
+                        await faceDetection.send({ image: video });
+                    }
+                    authAnimationId = requestAnimationFrame(detectLoop);
+                }
+                detectLoop();
+
+            } catch (err) {
+                status.textContent = "Kamera ruxsati berilmadi yoki fayl localhostda ochilmagan.";
+                btn.disabled = false;
+            }
+        }
+
+        async function startKioskRealAI() {
+            const video = document.getElementById('kiosk-webcam');
+            const canvas = document.getElementById('kiosk-canvas');
+            const ctx = canvas.getContext('2d');
+            const overlay = document.getElementById('kiosk-overlay-ui');
+            const statusEl = document.getElementById('kiosk-face-status');
+            const confEl = document.getElementById('kiosk-confidence');
+
+            statusEl.textContent = "AI model ishga tushmoqda...";
+
+            try {
+                kioskStream = await navigator.mediaDevices.getUserMedia({ video: true });
+                video.srcObject = kioskStream;
+                overlay.style.display = 'none';
+
+                await new Promise(res => video.onloadedmetadata = res);
+                canvas.width = video.videoWidth;
+                canvas.height = video.videoHeight;
+
+                const kioskDetector = new FaceDetection({
+                    locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/face_detection/${file}`
+                });
+                kioskDetector.setOptions({ model: 'short', minDetectionConfidence: 0.6 });
+
+                kioskDetector.onResults((results) => {
+                    drawAIDetection(ctx, canvas, results.detections);
+                    if (results.detections && results.detections.length > 0) {
+                        const score = (results.detections[0].score[0] * 100).toFixed(1);
+                        statusEl.textContent = `${results.detections.length} ta jonli yuz aniqlandi`;
+                        confEl.textContent = `${score}%`;
+                    } else {
+                        statusEl.textContent = "Kadrda yuz aniqlanmadi";
+                        confEl.textContent = "—";
+                    }
+                });
+
+                async function kioskLoop() {
+                    if (!kioskStream) return;
+                    if (video.readyState >= 2) {
+                        await kioskDetector.send({ image: video });
+                    }
+                    kioskAnimationId = requestAnimationFrame(kioskLoop);
+                }
+                kioskLoop();
+
+            } catch (e) {
+                statusEl.textContent = "Kameraga ulanib bo‘lmadi";
+            }
+        }
+
+        function openMockupTab(panelId, clickedElement) {
+            document.querySelectorAll('.mockup-tab-panel').forEach(panel => panel.classList.remove('active'));
+            document.querySelectorAll('.mockup-sidebar .menu-item').forEach(item => item.classList.remove('active'));
+            document.getElementById(panelId).classList.add('active');
+            clickedElement.classList.add('active');
+        }
+
+        function toggleAIChat() {
+            document.getElementById('ai-chat-window').classList.toggle('open');
+        }
+
+        function appendMsg(text, sender) {
+            const box = document.getElementById('ai-messages');
+            const div = document.createElement('div');
+            div.className = `msg ${sender}`;
+            div.textContent = text;
+            box.appendChild(div);
+            box.scrollTop = box.scrollHeight;
+        }
+
+        function generateAIReply(query) {
+            const q = query.toLowerCase();
+            const due = getDueHolidayReminder(3);
+            const active = getActiveDate();
+            const activeStr = `${String(active.getDate()).padStart(2, '0')}.${String(active.getMonth() + 1).padStart(2, '0')}.${active.getFullYear()}`;
+
+            if (q.includes("bayram") || q.includes("sana") || q.includes("tabrik")) {
+                if (!due) {
+                    return `Tanlangan sana (${activeStr}) bo‘yicha bugun yoki yaqin 3 kun ichida maxsus bayram eslatmasi yo‘q. Vaqti kelganda tizim o‘zi avtomatik eslatadi.`;
+                }
+                const when = due.diffDays === 0 ? "Bugun bayram kuni" : `${due.diffDays} kundan keyin (${due.dateLabel}) bayram`;
+                return `${when}: ${due.name}.\nTabrik: ${due.greeting}`;
+            }
+            if (q.includes("kechik") || q.includes("kim")) {
+                const list = eduFaceData.lateStudents.map(s => `• ${s.name} (${s.class}) — ${s.time} (${s.delay})`).join('\n');
+                return `Bugun ${eduFaceData.lateCount} nafar (${eduFaceData.lateRate}) o‘quvchi kechikkan.\nJurnalda qayd etilgan:\n${list}`;
+            }
+            if (q.includes("kelmagan") || q.includes("sababsiz")) {
+                const abs = eduFaceData.absentStudents.map(s => `• ${s.name} (${s.class}) — ${s.reason}`).join('\n');
+                return `Sababsiz kelmaganlar: ${eduFaceData.absentCount} nafar (${eduFaceData.absentRate}).\n${abs}`;
+            }
+            if (q.includes("davomat") || q.includes("statistika") || q.includes("keldi") || q.includes("jami")) {
+                return `Bugungi davomat statistikasi:\n• Jami ro‘yxatda: ${eduFaceData.totalStudents}\n• Maktabda: ${eduFaceData.presentCount} (${eduFaceData.presentRate})\n• Kechikkanlar: ${eduFaceData.lateCount} (${eduFaceData.lateRate})\n• Kelmaganlar: ${eduFaceData.absentCount} (${eduFaceData.absentRate})`;
+            }
+            if (q.includes("filial") || q.includes("kampus")) {
+                return `Filiallar bo‘yicha ko‘rsatkichlar:\n` + eduFaceData.branches.map(b => `• ${b}`).join('\n');
+            }
+            if (q.includes("roi") || q.includes("smeta") || q.includes("narx") || q.includes("xarajat")) {
+                return `${eduFaceData.roi}\nSmeta: ${eduFaceData.smeta}`;
+            }
+            if (q.includes("integratsiya") || q.includes("kundalik") || q.includes("hemis") || q.includes("1c") || q.includes("modme")) {
+                return `Ulangan tizimlar: ${eduFaceData.integrations}`;
+            }
+            return `Tizim bo‘yicha ma’lumot: jami ${eduFaceData.totalStudents} o‘quvchidan ${eduFaceData.presentCount} nafari (${eduFaceData.presentRate}) bugun darsda. Batafsil bilish uchun "davomat", "sana tekshiruvi", "ROI" yoki "integratsiya" haqida so‘rashingiz mumkin.`;
+        }
+
+        function askAI(questionText) {
+            document.getElementById('ai-chat-window').classList.add('open');
+            appendMsg(questionText, 'user');
+            setTimeout(() => appendMsg(generateAIReply(questionText), 'bot'), 250);
+        }
+
+        function handleChatSubmit(e) {
+            e.preventDefault();
+            const input = document.getElementById('ai-input');
+            const text = input.value.trim();
+            if (!text) return;
+            appendMsg(text, 'user');
+            input.value = '';
+            setTimeout(() => appendMsg(generateAIReply(text), 'bot'), 250);
+        }
+
+        refreshHolidayTimeTriggers();
+    </script>
+</body>
+</html>

@@ -1,0 +1,1816 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EduPulse RGB — Maktab Davomat va Ota-Onalarga Avto-SMS Tizimi</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #060812;
+            color: #f8fafc;
+            overflow-x: hidden;
+            margin: 0;
+            padding: 0;
+        }
+
+        /* Jonli Lively Wallpaper RGB Kanvas Orqa Foni */
+        #rgb-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: -2;
+            pointer-events: none;
+        }
+
+        /* Nozik to'r teksturasi */
+        .bg-grid-overlay {
+            position: fixed;
+            inset: 0;
+            background-image: 
+                linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+            background-size: 42px 42px;
+            z-index: -1;
+            pointer-events: none;
+        }
+
+        /* Glassmorphism Kartochkalar */
+        .glass-card {
+            background: rgba(15, 23, 42, 0.64);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.45);
+        }
+
+        .glass-panel {
+            background: rgba(10, 15, 30, 0.78);
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        /* RGB Aylanuvchi Neon Chegara */
+        .rgb-border-box {
+            position: relative;
+            border-radius: 1.25rem;
+            background: rgba(13, 20, 38, 0.84);
+            backdrop-filter: blur(22px);
+            z-index: 1;
+        }
+
+        .rgb-border-box::before {
+            content: "";
+            position: absolute;
+            inset: -1.5px;
+            border-radius: 1.32rem;
+            background: linear-gradient(45deg, #ff0055, #00ffcc, #7000ff, #ffaa00, #0099ff, #ff0055);
+            background-size: 300% 300%;
+            animation: rgbFlow 8s ease infinite;
+            z-index: -1;
+            opacity: 0.8;
+        }
+
+        @keyframes rgbFlow {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        /* Smartfon SMS Xabarnoma Animatsiyasi */
+        @keyframes slideInPhone {
+            0% { transform: translateX(120%) scale(0.95); opacity: 0; }
+            100% { transform: translateX(0) scale(1); opacity: 1; }
+        }
+        .phone-sms-toast {
+            animation: slideInPhone 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        /* Maxsus Scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.4); }
+        ::-webkit-scrollbar-thumb { background: rgba(139, 92, 246, 0.5); border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(139, 92, 246, 0.85); }
+
+        /* Form elementlari */
+        .glass-input {
+            background: rgba(30, 41, 59, 0.58);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            color: #ffffff;
+            transition: all 0.25s ease;
+        }
+        .glass-input:focus {
+            outline: none;
+            border-color: #38bdf8;
+            box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.22);
+            background: rgba(30, 41, 59, 0.88);
+        }
+        .glass-input option {
+            background-color: #0f172a;
+            color: #ffffff;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-fuchsia-500 selection:text-white">
+
+    <div class="contener">
+        <div class="card">
+            <img src="" alt="">
+        </div>
+    </div>
+    <!-- Lively Wallpaper RGB Kanvas Orqa Foni -->
+    <canvas id="rgb-canvas"></canvas>
+    <div class="bg-grid-overlay"></div>
+
+    <!-- Oddiy Tizim Xabarnomalari (Toast) -->
+    <div id="toast-container" class="fixed top-5 left-5 z-50 flex flex-col gap-2.5 pointer-events-none"></div>
+
+    <!-- Ota-Onaga Yuborilgan Jonli Smartfon SMS Bildirishnomasi -->
+    <div id="phone-sms-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-3 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- ===================================================================== -->
+    <!-- 1. KIRISH VA RO'YXATDAN O'TISH OYNASI (AUTH & REGISTRATION)            -->
+    <!-- ===================================================================== -->
+    <section id="auth-view" class="min-h-screen flex items-center justify-center p-4 sm:p-6">
+        <div class="w-full max-w-4xl grid grid-cols-1 lg:grid-cols-12 rgb-border-box overflow-hidden shadow-2xl">
+            
+            <!-- Chap panel: Tizim imkoniyatlari -->
+            <div class="lg:col-span-5 p-6 sm:p-8 flex flex-col justify-between bg-gradient-to-br from-indigo-950/65 via-purple-950/45 to-slate-900/75 border-b lg:border-b-0 lg:border-r border-white/10">
+                <div>
+                    <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] font-bold tracking-wider text-cyan-300 mb-5">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+                    </div>
+                    <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight bg-gradient-to-r from-cyan-300 via-fuchsia-300 to-amber-200 bg-clip-text text-transparent">
+                        EduPulse Maktab Nazorati
+                    </h1>
+                    <p class="mt-3 text-sm text-slate-300 leading-relaxed">
+                        O'quvchilar maktabga kelganida va ketganida ota-onalarga avtomatik SMS/Telegram xabar yuboruvchi hamda choraklik soatlarni hisoblovchi aqlli tizim.
+                    </p>
+                </div>
+
+                <div class="my-6 space-y-3">
+                    <div class="flex items-center gap-3 p-3 rounded-xl bg-white/5 border border-white/10">
+                        <div class="p-2 rounded-lg bg-emerald-500/20 text-emerald-300">
+                            <i data-lucide="message-square-ring" class="w-5 h-5"></i>
+                        </div>
+                        <div>
+                            <div class="text-xs font-semibold text-white">Ota-onalarga Avto-SMS</div>
+                            <div class="text-[11px] text-slate-400">Kelgan va ketgan vaqti darhol boradi</div>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-3 p-3 rounded-xl bg-white/5 border border-white/10">
+                        <div class="p-2 rounded-lg bg-fuchsia-500/20 text-fuchsia-300">
+                            <i data-lucide="hourglass" class="w-5 h-5"></i>
+                        </div>
+                        <div>
+                            <div class="text-xs font-semibold text-white">Choraklik Soat Hisobi</div>
+                            <div class="text-[11px] text-slate-400">1–4-choraklar kun va soat tahlili</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="p-3.5 rounded-xl bg-amber-500/10 border border-amber-400/25 text-xs text-amber-200">
+                    <div class="font-semibold flex items-center gap-1.5 mb-1">
+                        <i data-lucide="key-round" class="w-4 h-4 text-amber-400"></i>
+                        Admin Demo Kirish:
+                    </div>
+                    <div>Login: <span class="font-mono font-bold text-white bg-white/10 px-1.5 py-0.5 rounded">admin</span> &nbsp;|&nbsp; Parol: <span class="font-mono font-bold text-white bg-white/10 px-1.5 py-0.5 rounded">1234</span></div>
+                </div>
+            </div>
+
+            <!-- O'ng panel: Tablar (Admin Kirish / O'quvchi Registratsiya) -->
+            <div class="lg:col-span-7 p-6 sm:p-8 flex flex-col justify-center">
+                <div class="grid grid-cols-2 gap-2 p-1.5 rounded-xl bg-slate-950/70 border border-white/10 mb-6">
+                    <button type="button" id="tab-login-btn" onclick="switchAuthTab('login')" class="py-2.5 px-3 rounded-lg text-sm font-semibold transition-all bg-gradient-to-r from-cyan-500 to-blue-600 text-white shadow-lg cursor-pointer">
+                        Admin Kirish
+                    </button>
+                    <button type="button" id="tab-register-btn" onclick="switchAuthTab('register')" class="py-2.5 px-3 rounded-lg text-sm font-semibold text-slate-300 hover:text-white transition-all cursor-pointer">
+                        O'quvchi Registratsiya
+                    </button>
+                </div>
+
+                <!-- Form 1: Admin Login -->
+                <form id="login-form" onsubmit="handleAdminLogin(event)" class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-300 mb-1.5">Administrator Logini</label>
+                        <div class="relative">
+                            <i data-lucide="user" class="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5"></i>
+                            <input type="text" id="login-username" value="admin" required placeholder="admin" class="glass-input w-full pl-10 pr-4 py-2.5 rounded-xl text-sm">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-300 mb-1.5">Parol</label>
+                        <div class="relative">
+                            <i data-lucide="lock" class="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5"></i>
+                            <input type="password" id="login-password" value="1234" required placeholder="••••" class="glass-input w-full pl-10 pr-4 py-2.5 rounded-xl text-sm">
+                        </div>
+                    </div>
+
+                    <div class="pt-2">
+                        <button type="submit" class="w-full py-3 px-4 rounded-xl font-bold text-sm text-white bg-gradient-to-r from-cyan-500 via-blue-600 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 shadow-lg shadow-blue-500/25 transition-all flex items-center justify-center gap-2 cursor-pointer">
+                            <i data-lucide="log-in" class="w-4 h-4"></i>
+                            Admin Panelga Kirish
+                        </button>
+                    </div>
+                </form>
+
+                <!-- Form 2: Yangi o'quvchi registratsiyasi -->
+                <form id="public-register-form" onsubmit="handlePublicRegister(event)" class="space-y-3 hidden">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-300 mb-1">O'quvchi Ismi *</label>
+                            <input type="text" id="pub-firstName" required placeholder="Masalan: Jasurbek" class="glass-input w-full px-3.5 py-2 rounded-xl text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-300 mb-1">Familiyasi *</label>
+                            <input type="text" id="pub-lastName" required placeholder="Masalan: Karimov" class="glass-input w-full px-3.5 py-2 rounded-xl text-sm">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-300 mb-1">Sinfi *</label>
+                            <select id="pub-grade" required class="glass-input w-full px-3.5 py-2 rounded-xl text-sm">
+                                <option value="5-A">5-A sinf</option>
+                                <option value="6-B">6-B sinf</option>
+                                <option value="7-A">7-A sinf</option>
+                                <option value="8-A">8-A sinf</option>
+                                <option value="9-A" selected>9-A sinf</option>
+                                <option value="9-B">9-B sinf</option>
+                                <option value="10-A">10-A sinf</option>
+                                <option value="11-A">11-A sinf</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-300 mb-1">Tug'ilgan sanasi *</label>
+                            <input type="date" id="pub-birthDate" value="2010-05-14" required class="glass-input w-full px-3.5 py-2 rounded-xl text-sm">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-300 mb-1">Ota-onasi F.I.Sh *</label>
+                            <input type="text" id="pub-parent" required placeholder="Karimov Rustam" class="glass-input w-full px-3.5 py-2 rounded-xl text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-emerald-300 mb-1">Ota-ona SMS Telefon raqami *</label>
+                            <input type="tel" id="pub-phone" required placeholder="+998 90 123 45 67" class="glass-input w-full px-3.5 py-2 rounded-xl text-sm">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-medium text-sky-300 mb-1">Telegram Chat ID (ixtiyoriy)</label>
+                            <input type="text" id="pub-chatId" placeholder="Masalan: 123456789" class="glass-input w-full px-3.5 py-2 rounded-xl text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-300 mb-1">O'quvchi haqida ma'lumot</label>
+                            <input type="text" id="pub-bio" placeholder="Qiziqishlari, manzili..." class="glass-input w-full px-3.5 py-2 rounded-xl text-sm">
+                        </div>
+                    </div>
+
+                    <button type="submit" class="w-full py-2.5 px-4 rounded-xl font-bold text-sm text-white bg-gradient-to-r from-fuchsia-600 via-purple-600 to-indigo-600 hover:from-fuchsia-500 hover:to-indigo-500 shadow-lg shadow-fuchsia-500/25 transition-all flex items-center justify-center gap-2 cursor-pointer">
+                        <i data-lucide="user-plus" class="w-4 h-4"></i>
+                        Ro'yxatdan O'tish va Bazaga Qo'shish
+                    </button>
+                </form>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- 2. ASOSIY ADMIN PANEL VA AVTO-SMS BOSHQARUV TIZIMI                    -->
+    <!-- ===================================================================== -->
+    <div id="admin-view" class="hidden flex-1 flex flex-col min-h-screen">
+        
+        <!-- Yuqori Navigatsiya Paneli -->
+        <header class="glass-panel sticky top-0 z-30 border-b border-white/10">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-cyan-500 via-fuchsia-500 to-amber-500 p-[2px]">
+                        <div class="w-full h-full bg-slate-950 rounded-[10px] flex items-center justify-center">
+                            <i data-lucide="graduation-cap" class="w-5 h-5 text-cyan-300"></i>
+                        </div>
+                    </div>
+                    <div>
+                        <span class="font-extrabold text-base sm:text-lg tracking-tight bg-gradient-to-r from-white via-cyan-200 to-fuchsia-200 bg-clip-text text-transparent">
+                            EduPulse Admin
+                        </span>
+                        <div class="flex items-center gap-2 text-[11px] text-slate-400">
+                            <span id="live-clock" class="font-mono text-cyan-300 font-semibold">00:00:00</span>
+                            <span>•</span>
+                            <span id="live-date">2026</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- O'ng tugmalar: Yangi O'quvchi, SMS Markazi, Bot Sozlamalari, Chiqish -->
+                <div class="flex items-center gap-1.5 sm:gap-2.5">
+                    <button onclick="openAddStudentModal()" class="px-3 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white shadow-lg shadow-emerald-500/20 flex items-center gap-1.5 transition-all cursor-pointer">
+                        <i data-lucide="user-plus" class="w-4 h-4"></i>
+                        <span class="hidden md:inline">Yangi O'quvchi</span>
+                    </button>
+
+                    <button onclick="openSmsLogsModal()" class="relative px-3 py-2 rounded-xl text-xs font-bold bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-400/30 flex items-center gap-1.5 transition-all cursor-pointer">
+                        <i data-lucide="message-square-text" class="w-4 h-4"></i>
+                        <span class="hidden sm:inline">SMS Tarixi</span>
+                        <span id="header-sms-badge" class="px-1.5 py-0.2 rounded-full text-[10px] bg-sky-500 text-slate-950 font-extrabold">0</span>
+                    </button>
+
+                    <button onclick="openSmsSettingsModal()" class="p-2 sm:px-3 sm:py-2 rounded-xl text-xs font-bold bg-fuchsia-500/15 hover:bg-fuchsia-500/25 text-fuchsia-300 border border-fuchsia-400/30 flex items-center gap-1.5 transition-all cursor-pointer" title="SMS va Telegram Bot Sozlamalari">
+                        <i data-lucide="settings" class="w-4 h-4"></i>
+                        <span class="hidden lg:inline">SMS / Bot Sozlash</span>
+                    </button>
+
+                    <button onclick="handleLogout()" class="p-2 sm:px-3 sm:py-2 rounded-xl text-xs font-medium bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 flex items-center gap-1.5 transition-all cursor-pointer" title="Chiqish">
+                        <i data-lucide="log-out" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Asosiy Kontent -->
+        <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+            <!-- Avto-SMS holati banneri -->
+            <div class="glass-card rounded-2xl p-3.5 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-l-4 border-l-emerald-400">
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-xl bg-emerald-500/20 flex items-center justify-center text-emerald-300 shrink-0">
+                        <i data-lucide="bell-ring" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <div class="text-xs sm:text-sm font-bold text-white flex items-center gap-2">
+                            Ota-onalarga Avtomatik SMS Xabarnoma Tizimi
+                            <span id="auto-sms-status-pill" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">FAOL</span>
+                        </div>
+                        <p class="text-[11px] sm:text-xs text-slate-300">
+                            O'quvchi <b>"Keldi"</b> yoki <b>"Ketdi"</b> deb belgilanganda ota-onasining raqamiga avtomatik SMS/Telegram xabar yuboriladi.
+                        </p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2 self-end sm:self-center">
+                    <button onclick="openSmsSettingsModal()" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/20 text-white transition-all cursor-pointer">
+                        Sozlash
+                    </button>
+                    <button onclick="openSmsLogsModal()" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 border border-cyan-400/30 transition-all cursor-pointer">
+                        Yuborilgan SMSlar
+                    </button>
+                </div>
+            </div>
+
+            <!-- Yuqori Statistika Kartochkalari (4 ta) -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <!-- Jami o'quvchilar -->
+                <div class="glass-card rounded-2xl p-5 relative overflow-hidden">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-xs font-medium text-slate-400">Jami O'quvchilar</p>
+                            <h3 id="stat-total-students" class="text-2xl sm:text-3xl font-extrabold text-white mt-1">0</h3>
+                        </div>
+                        <div class="w-11 h-11 rounded-xl bg-cyan-500/20 border border-cyan-400/30 flex items-center justify-center text-cyan-300">
+                            <i data-lucide="users" class="w-5 h-5"></i>
+                        </div>
+                    </div>
+                    <div class="mt-3 text-[11px] text-cyan-300/90 flex items-center gap-1">
+                        <i data-lucide="database" class="w-3.5 h-3.5"></i>
+                        <span>Ro'yxatga olingan o'quvchilar</span>
+                    </div>
+                </div>
+
+                <!-- Hozir Maktabda -->
+                <div class="glass-card rounded-2xl p-5 relative overflow-hidden">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-xs font-medium text-slate-400">Hozir Maktabda</p>
+                            <h3 id="stat-present-now" class="text-2xl sm:text-3xl font-extrabold text-emerald-400 mt-1">0</h3>
+                        </div>
+                        <div class="w-11 h-11 rounded-xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center text-emerald-300">
+                            <i data-lucide="user-check" class="w-5 h-5"></i>
+                        </div>
+                    </div>
+                    <div class="mt-3 text-[11px] text-emerald-300/90 flex items-center gap-1">
+                        <i data-lucide="activity" class="w-3.5 h-3.5"></i>
+                        <span>Darsda ishtirok etmoqda</span>
+                    </div>
+                </div>
+
+                <!-- Yuborilgan SMSlar -->
+                <div class="glass-card rounded-2xl p-5 relative overflow-hidden cursor-pointer hover:border-sky-400/40 transition-all" onclick="openSmsLogsModal()">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-xs font-medium text-slate-400">Yuborilgan SMSlar</p>
+                            <h3 id="stat-sms-count" class="text-2xl sm:text-3xl font-extrabold text-sky-300 mt-1">0</h3>
+                        </div>
+                        <div class="w-11 h-11 rounded-xl bg-sky-500/20 border border-sky-400/30 flex items-center justify-center text-sky-300">
+                            <i data-lucide="send" class="w-5 h-5"></i>
+                        </div>
+                    </div>
+                    <div class="mt-3 text-[11px] text-sky-300/90 flex items-center gap-1">
+                        <i data-lucide="check-check" class="w-3.5 h-3.5"></i>
+                        <span>Ota-onalarga yetkazilgan</span>
+                    </div>
+                </div>
+
+                <!-- Tanlangan chorak jami soatlari -->
+                <div class="glass-card rounded-2xl p-5 relative overflow-hidden">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-xs font-medium text-slate-400"><span id="stat-quarter-label">1-chorak</span> Jami Soat</p>
+                            <h3 id="stat-quarter-hours" class="text-2xl sm:text-3xl font-extrabold text-fuchsia-300 mt-1">0 s</h3>
+                        </div>
+                        <div class="w-11 h-11 rounded-xl bg-fuchsia-500/20 border border-fuchsia-400/30 flex items-center justify-center text-fuchsia-300">
+                            <i data-lucide="hourglass" class="w-5 h-5"></i>
+                        </div>
+                    </div>
+                    <div class="mt-3 text-[11px] text-fuchsia-300/90 flex items-center gap-1">
+                        <i data-lucide="calendar-range" class="w-3.5 h-3.5"></i>
+                        <span>Barcha o'quvchilar bo'yicha</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Filtrlar, Chorak tanlash va Qidiruv Paneli -->
+            <div class="glass-card rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4">
+                
+                <!-- Chorakni tanlash -->
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-xs font-semibold text-slate-400 mr-1 flex items-center gap-1.5">
+                        <i data-lucide="calendar" class="w-4 h-4 text-fuchsia-400"></i>
+                        Chorak:
+                    </span>
+                    <div class="inline-flex p-1 rounded-xl bg-slate-950/70 border border-white/10" id="quarter-selector">
+                        <button type="button" onclick="selectQuarter(1)" data-q="1" class="quarter-btn px-3 py-1.5 rounded-lg text-xs font-bold transition-all bg-gradient-to-r from-fuchsia-600 to-purple-600 text-white shadow cursor-pointer">1-chorak</button>
+                        <button type="button" onclick="selectQuarter(2)" data-q="2" class="quarter-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition-all cursor-pointer">2-chorak</button>
+                        <button type="button" onclick="selectQuarter(3)" data-q="3" class="quarter-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition-all cursor-pointer">3-chorak</button>
+                        <button type="button" onclick="selectQuarter(4)" data-q="4" class="quarter-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition-all cursor-pointer">4-chorak</button>
+                    </div>
+                </div>
+
+                <!-- Qidiruv va Sinf filtri -->
+                <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                    <div class="relative flex-1 sm:w-64">
+                        <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-3"></i>
+                        <input type="text" id="search-input" oninput="renderStudentsTable()" placeholder="Ism, familiya yoki telefon..." class="glass-input w-full pl-10 pr-4 py-2 rounded-xl text-xs sm:text-sm">
+                    </div>
+
+                    <select id="grade-filter" onchange="renderStudentsTable()" class="glass-input px-3.5 py-2 rounded-xl text-xs sm:text-sm">
+                        <option value="ALL">Barcha sinflar</option>
+                        <option value="5-A">5-A sinf</option>
+                        <option value="6-B">6-B sinf</option>
+                        <option value="7-A">7-A sinf</option>
+                        <option value="8-A">8-A sinf</option>
+                        <option value="9-A">9-A sinf</option>
+                        <option value="9-B">9-B sinf</option>
+                        <option value="10-A">10-A sinf</option>
+                        <option value="11-A">11-A sinf</option>
+                    </select>
+
+                    <button onclick="resetDemoData()" title="Namuna ma'lumotlarni tiklash" class="px-3 py-2 rounded-xl text-xs font-medium bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10 flex items-center justify-center gap-1.5 transition-all cursor-pointer">
+                        <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                        <span>Tiklash</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- O'quvchilar Davomat va Avto-SMS Jadvali -->
+            <div class="glass-card rounded-2xl overflow-hidden">
+                <div class="p-4 sm:p-5 border-b border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                        <h2 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+                            <i data-lucide="clipboard-list" class="w-5 h-5 text-cyan-400"></i>
+                            O'quvchilar Davomat Jurnali va Ota-Onalar Aloqasi
+                        </h2>
+                        <p class="text-xs text-slate-400 mt-0.5">
+                            "Keldi" yoki "Ketdi" tugmasini bosing — vaqt qayd etiladi va ota-onasiga avtomatik SMS yuboriladi.
+                        </p>
+                    </div>
+                    <span id="filtered-count-badge" class="self-start sm:self-auto px-3 py-1 rounded-full text-xs font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-400/25">
+                        0 ta o'quvchi
+                    </span>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="border-b border-white/10 bg-slate-950/50 text-[11px] uppercase tracking-wider text-slate-400">
+                                <th class="py-3.5 px-4 font-semibold">O'quvchi (F.I.Sh)</th>
+                                <th class="py-3.5 px-3 font-semibold">Sinf</th>
+                                <th class="py-3.5 px-3 font-semibold">Ota-ona SMS Raqami</th>
+                                <th class="py-3.5 px-3 font-semibold">Bugungi Holat / Vaqt</th>
+                                <th class="py-3.5 px-3 font-semibold text-cyan-300"><span id="th-quarter-name">1-chorak</span> (Kun / Soat)</th>
+                                <th class="py-3.5 px-4 font-semibold text-right">Kelish / Ketish (Avto-SMS)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="students-table-body" class="divide-y divide-white/10 text-sm">
+                            <!-- JavaScript orqali to'ldiriladi -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <div id="empty-state" class="hidden py-12 px-4 text-center">
+                    <div class="w-14 h-14 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center mx-auto text-slate-400 mb-3">
+                        <i data-lucide="search-x" class="w-7 h-7"></i>
+                    </div>
+                    <h3 class="text-base font-semibold text-white">O'quvchi topilmadi</h3>
+                    <p class="text-xs text-slate-400 mt-1">Qidiruv so'zini o'zgartiring yoki yangi o'quvchi qo'shing.</p>
+                </div>
+            </div>
+
+        </main>
+    </div>
+    
+
+    <!-- ===================================================================== -->
+    <!-- 3. YUBORILGAN SMS VA TELEGRAM XABARLAR TARIXI MODALI                  -->
+    <!-- ===================================================================== -->
+    <div id="sms-logs-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md overflow-y-auto">
+        <div class="w-full max-w-3xl rgb-border-box overflow-hidden my-8 shadow-2xl">
+            <div class="p-5 border-b border-white/10 flex items-center justify-between bg-slate-900/75">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-sky-500/20 border border-sky-400/30 flex items-center justify-center text-sky-300">
+                        <i data-lucide="message-square-text" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-extrabold text-white">Ota-Onalarga Yuborilgan SMSlar Jurnali</h3>
+                        <p class="text-xs text-slate-400">Avtomatik SMS va Telegram bildirishnomalar tarixi</p>
+                    </div>
+                </div>
+                <button onclick="closeModal('sms-logs-modal')" class="p-2 rounded-xl bg-white/5 hover:bg-white/15 text-slate-300 hover:text-white cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="p-5 max-h-[70vh] overflow-y-auto space-y-3" id="sms-logs-list">
+                <!-- JS orqali yuborilgan SMSlar chiqariladi -->
+            </div>
+
+            <div class="p-4 border-t border-white/10 bg-slate-900/75 flex items-center justify-between">
+                <button onclick="clearSmsLogs()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 cursor-pointer">
+                    Tarixni tozalash
+                </button>
+                <button onclick="closeModal('sms-logs-modal')" class="px-5 py-2 rounded-xl text-xs font-bold bg-white/10 hover:bg-white/20 text-white cursor-pointer">
+                    Yopish
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- 4. SMS VA HAQIQIY TELEGRAM BOT SOZLAMALARI MODALI                     -->
+    <!-- ===================================================================== -->
+    <div id="sms-settings-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md overflow-y-auto">
+        <div class="w-full max-w-xl rgb-border-box overflow-hidden my-8 shadow-2xl">
+            <div class="p-5 border-b border-white/10 flex items-center justify-between bg-slate-900/75">
+                <h3 class="text-lg font-extrabold text-white flex items-center gap-2">
+                    <i data-lucide="settings" class="w-5 h-5 text-fuchsia-400"></i>
+                    Avto-SMS va Telegram Bot Sozlamalari
+                </h3>
+                <button onclick="closeModal('sms-settings-modal')" class="p-2 rounded-xl bg-white/5 hover:bg-white/15 text-slate-300 hover:text-white cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form onsubmit="saveSmsSettings(event)" class="p-5 space-y-4">
+                <div class="flex items-center justify-between p-3.5 rounded-xl bg-white/5 border border-white/10">
+                    <div>
+                        <div class="text-sm font-bold text-white">Avtomatik SMS Xabarnoma</div>
+                        <div class="text-xs text-slate-400">"Keldi" / "Ketdi" bosilganda darhol xabar shakllantirish</div>
+                    </div>
+                    <input type="checkbox" id="setting-auto-sms" checked class="w-5 h-5 accent-emerald-500 rounded cursor-pointer">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-cyan-300 mb-1">
+                        Haqiqiy Telegram Bot Token (Ixtiyoriy — real xabar yuborish uchun)
+                    </label>
+                    <input type="text" id="setting-bot-token" placeholder="Masalan: 7123456789:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw" class="glass-input w-full px-3.5 py-2.5 rounded-xl text-xs font-mono">
+                    <p class="text-[11px] text-slate-400 mt-1">
+                        Agar Telegramda <b>@BotFather</b> dan olingan tokenni va o'quvchi profiliga ota-onaning <b>Chat ID</b> sini kiritsangiz, xabar to'g'ridan-to'g'ri ota-onaning Telegramiga boradi!
+                    </p>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1">
+                        Kelganda yuboriladigan SMS shabloni
+                    </label>
+                    <textarea id="setting-checkin-tpl" rows="2" class="glass-input w-full px-3.5 py-2 rounded-xl text-xs"></textarea>
+                    <div class="text-[10px] text-slate-400 mt-1">
+                        Kalit so'zlar: <code class="text-cyan-300">{ota_ona}</code>, <code class="text-cyan-300">{oquvchi}</code>, <code class="text-cyan-300">{sinf}</code>, <code class="text-cyan-300">{vaqt}</code>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1">
+                        Ketganda yuboriladigan SMS shabloni
+                    </label>
+                    <textarea id="setting-checkout-tpl" rows="2" class="glass-input w-full px-3.5 py-2 rounded-xl text-xs"></textarea>
+                    <div class="text-[10px] text-slate-400 mt-1">
+                        Qo'shimcha kalit so'z: <code class="text-amber-300">{davomiylik}</code> (maktabda bo'lgan vaqti)
+                    </div>
+                </div>
+
+                <div class="pt-2 flex items-center justify-end gap-3">
+                    <button type="button" onclick="closeModal('sms-settings-modal')" class="px-4 py-2 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/15 text-slate-300 cursor-pointer">
+                        Bekor qilish
+                    </button>
+                    <button type="submit" class="px-5 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-fuchsia-600 to-indigo-600 hover:from-fuchsia-500 hover:to-indigo-500 text-white shadow-lg cursor-pointer">
+                        Sozlamalarni Saqlash
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- 5. O'QUVCHI BATAFSIL PROFILI VA CHORAKLIK HISOBOT MODALI              -->
+    <!-- ===================================================================== -->
+    <div id="student-detail-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md overflow-y-auto">
+        <div class="w-full max-w-3xl rgb-border-box overflow-hidden my-8 shadow-2xl">
+            <div class="p-5 sm:p-6 border-b border-white/10 flex items-center justify-between bg-slate-900/70">
+                <div class="flex items-center gap-3.5">
+                    <div id="modal-avatar" class="w-12 h-12 rounded-2xl bg-gradient-to-br from-cyan-500 to-fuchsia-600 flex items-center justify-center text-lg font-extrabold text-white shadow-lg">
+                        AK
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <h3 id="modal-fullname" class="text-lg sm:text-xl font-extrabold text-white">Ism Familiya</h3>
+                            <span id="modal-grade-badge" class="px-2.5 py-0.5 rounded-lg text-xs font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-400/30">9-A</span>
+                        </div>
+                        <p class="text-xs text-slate-400 mt-0.5">O'quvchi shaxsiy kartochkasi, ota-ona aloqasi va davomat tahlili</p>
+                    </div>
+                </div>
+                <button onclick="closeModal('student-detail-modal')" class="p-2 rounded-xl bg-white/5 hover:bg-white/15 text-slate-300 hover:text-white transition-all cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="p-5 sm:p-6 space-y-6 max-h-[80vh] overflow-y-auto">
+                
+                <!-- Shaxsiy Ma'lumotlar Grid -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div class="p-3.5 rounded-xl bg-white/5 border border-white/10">
+                        <div class="text-[11px] text-slate-400">Ota-onasi / Vasiy F.I.Sh</div>
+                        <div id="modal-parent" class="text-sm font-semibold text-white mt-0.5">Karimov Rustam</div>
+                    </div>
+                    <div class="p-3.5 rounded-xl bg-white/5 border border-white/10 flex items-center justify-between gap-2">
+                        <div>
+                            <div class="text-[11px] text-slate-400">Ota-ona SMS Telefon raqami</div>
+                            <div id="modal-phone" class="text-sm font-semibold text-emerald-300 mt-0.5">+998 90 123 45 67</div>
+                        </div>
+                        <button id="modal-test-sms-btn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-500/20 hover:bg-emerald-500/35 text-emerald-300 border border-emerald-400/30 flex items-center gap-1 cursor-pointer">
+                            <i data-lucide="send" class="w-3.5 h-3.5"></i>
+                            Test SMS
+                        </button>
+                    </div>
+                    <div class="p-3.5 rounded-xl bg-white/5 border border-white/10">
+                        <div class="text-[11px] text-slate-400">Tug'ilgan sanasi va Telegram Chat ID</div>
+                        <div id="modal-birthdate" class="text-sm font-semibold text-white mt-0.5">2010-05-14</div>
+                    </div>
+                    <div class="p-3.5 rounded-xl bg-white/5 border border-white/10">
+                        <div class="text-[11px] text-slate-400">O'quvchi haqida ma'lumot</div>
+                        <div id="modal-bio" class="text-xs text-slate-200 mt-0.5 leading-relaxed">Matematika olimpiadasi a'zosi.</div>
+                    </div>
+                </div>
+
+                <!-- 4 ta Chorak bo'yicha To'liq Statistika -->
+                <div>
+                    <h4 class="text-xs uppercase tracking-wider font-bold text-fuchsia-300 mb-3 flex items-center gap-1.5">
+                        <i data-lucide="pie-chart" class="w-4 h-4"></i>
+                        Barcha Choraklar Bo'yicha Davomat va Soatlar
+                    </h4>
+                    <div id="modal-quarters-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
+                </div>
+
+                <!-- Qo'lda Kelish / Ketish Vaqtini Kiritish -->
+                <div class="p-4 rounded-2xl bg-indigo-950/40 border border-indigo-400/25">
+                    <h4 class="text-xs uppercase tracking-wider font-bold text-cyan-300 mb-3 flex items-center gap-1.5">
+                        <i data-lucide="clock-4" class="w-4 h-4"></i>
+                        Yangi Davomat Qaydi Qo'shish (Qo'lda kiritish)
+                    </h4>
+                    <form id="manual-attendance-form" onsubmit="handleManualAttendance(event)" class="grid grid-cols-1 sm:grid-cols-5 gap-3 items-end">
+                        <div>
+                            <label class="block text-[11px] text-slate-300 mb-1">Chorak</label>
+                            <select id="manual-quarter" class="glass-input w-full px-2.5 py-2 rounded-xl text-xs">
+                                <option value="1">1-chorak</option>
+                                <option value="2">2-chorak</option>
+                                <option value="3">3-chorak</option>
+                                <option value="4">4-chorak</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] text-slate-300 mb-1">Sana</label>
+                            <input type="date" id="manual-date" required class="glass-input w-full px-2.5 py-2 rounded-xl text-xs">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] text-slate-300 mb-1">Kelgan vaqti</label>
+                            <input type="time" id="manual-checkin" value="08:00" required class="glass-input w-full px-2.5 py-2 rounded-xl text-xs">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] text-slate-300 mb-1">Ketgan vaqti</label>
+                            <input type="time" id="manual-checkout" value="13:30" required class="glass-input w-full px-2.5 py-2 rounded-xl text-xs">
+                        </div>
+                        <button type="submit" class="py-2 px-3 rounded-xl text-xs font-bold bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white shadow cursor-pointer">
+                            + Qo'shish
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Kelish-Ketish Tarixi Jadvali -->
+                <div>
+                    <h4 class="text-xs uppercase tracking-wider font-bold text-slate-300 mb-2.5 flex items-center gap-1.5">
+                        <i data-lucide="history" class="w-4 h-4 text-amber-400"></i>
+                        Kelish va Ketish Tarixi
+                    </h4>
+                    <div class="rounded-xl border border-white/10 overflow-hidden">
+                        <table class="w-full text-left text-xs">
+                            <thead class="bg-slate-950/70 text-slate-400 border-b border-white/10">
+                                <tr>
+                                    <th class="py-2.5 px-3">Sana</th>
+                                    <th class="py-2.5 px-3">Chorak</th>
+                                    <th class="py-2.5 px-3">Keldi</th>
+                                    <th class="py-2.5 px-3">Ketdi</th>
+                                    <th class="py-2.5 px-3">Maktabda bo'lgan vaqti</th>
+                                    <th class="py-2.5 px-3 text-right">Amal</th>
+                                </tr>
+                            </thead>
+                            <tbody id="modal-logs-body" class="divide-y divide-white/10"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div class="p-4 border-t border-white/10 bg-slate-900/70 flex items-center justify-between">
+                <button id="modal-delete-student-btn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 flex items-center gap-1.5 transition-all cursor-pointer">
+                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    O'quvchini o'chirish
+                </button>
+                <button onclick="closeModal('student-detail-modal')" type="button" class="px-5 py-2 rounded-xl text-xs font-bold bg-white/10 hover:bg-white/20 text-white transition-all cursor-pointer">
+                    Yopish
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- 6. YANGI O'QUVCHI RO'YXATDAN O'TKAZISH MODALI (ADMIN ICHIDA)          -->
+    <!-- ===================================================================== -->
+    <div id="add-student-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md overflow-y-auto">
+        <div class="w-full max-w-lg rgb-border-box overflow-hidden my-8 shadow-2xl">
+            <div class="p-5 border-b border-white/10 flex items-center justify-between bg-slate-900/70">
+                <h3 class="text-lg font-extrabold text-white flex items-center gap-2">
+                    <i data-lucide="user-plus" class="w-5 h-5 text-emerald-400"></i>
+                    Yangi O'quvchini Ro'yxatga Olish
+                </h3>
+                <button onclick="closeModal('add-student-modal')" class="p-2 rounded-xl bg-white/5 hover:bg-white/15 text-slate-300 hover:text-white cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form id="admin-add-student-form" onsubmit="handleAdminAddStudent(event)" class="p-5 space-y-4">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-300 mb-1">Ismi *</label>
+                        <input type="text" id="adm-firstName" required placeholder="O'quvchi ismi" class="glass-input w-full px-3.5 py-2.5 rounded-xl text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-300 mb-1">Familiyasi *</label>
+                        <input type="text" id="adm-lastName" required placeholder="O'quvchi familiyasi" class="glass-input w-full px-3.5 py-2.5 rounded-xl text-sm">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-300 mb-1">Sinfi *</label>
+                        <select id="adm-grade" required class="glass-input w-full px-3.5 py-2.5 rounded-xl text-sm">
+                            <option value="5-A">5-A sinf</option>
+                            <option value="6-B">6-B sinf</option>
+                            <option value="7-A">7-A sinf</option>
+                            <option value="8-A">8-A sinf</option>
+                            <option value="9-A" selected>9-A sinf</option>
+                            <option value="9-B">9-B sinf</option>
+                            <option value="10-A">10-A sinf</option>
+                            <option value="11-A">11-A sinf</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-300 mb-1">Tug'ilgan sanasi *</label>
+                        <input type="date" id="adm-birthDate" value="2010-08-20" required class="glass-input w-full px-3.5 py-2.5 rounded-xl text-sm">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-300 mb-1">Ota-onasi F.I.Sh *</label>
+                        <input type="text" id="adm-parent" required placeholder="Ota-onasi F.I.Sh" class="glass-input w-full px-3.5 py-2.5 rounded-xl text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-emerald-300 mb-1">Ota-ona SMS Telefon raqami *</label>
+                        <input type="tel" id="adm-phone" required placeholder="+998 90 000 00 00" class="glass-input w-full px-3.5 py-2.5 rounded-xl text-sm">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-medium text-sky-300 mb-1">Ota-ona Telegram Chat ID (ixtiyoriy)</label>
+                    <input type="text" id="adm-chatId" placeholder="Masalan: 987654321 (real Telegram xabari uchun)" class="glass-input w-full px-3.5 py-2.5 rounded-xl text-sm">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-medium text-slate-300 mb-1">O'quvchi haqida qo'shimcha ma'lumot</label>
+                    <textarea id="adm-bio" rows="2" placeholder="Iqtidori, fanlarga qiziqishi yoki manzili..." class="glass-input w-full px-3.5 py-2.5 rounded-xl text-sm"></textarea>
+                </div>
+
+                <div class="pt-2 flex items-center justify-end gap-3">
+                    <button type="button" onclick="closeModal('add-student-modal')" class="px-4 py-2.5 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/15 text-slate-300 cursor-pointer">
+                        Bekor qilish
+                    </button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl text-xs font-bold bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white shadow-lg shadow-emerald-500/25 cursor-pointer">
+                        Saqlash va Qo'shish
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+
+    <!-- ===================================================================== -->
+    <!-- JAVASCRIPT: LIVELY RGB ENGINE, DAVOMAT VA OTA-ONALAR AVTO-SMS TIZIMI  -->
+    <!-- ===================================================================== -->
+    <script>
+        /**
+         * 1. LIVELY WALLPAPER RGB ANIMATSIYA DVIGATELI
+         */
+        function initLivelyWallpaper() {
+            const canvas = document.getElementById('rgb-canvas');
+            const ctx = canvas.getContext('2d');
+            let width, height;
+
+            function resize() {
+                width = canvas.width = window.innerWidth;
+                height = canvas.height = window.innerHeight;
+            }
+            window.addEventListener('resize', resize);
+            resize();
+
+            const orbs = [
+                { x: 0.2, y: 0.3, vx: 0.0007, vy: 0.0005, r: 0.44, hue: 190 },
+                { x: 0.8, y: 0.25, vx: -0.0006, vy: 0.0007, r: 0.46, hue: 295 },
+                { x: 0.5, y: 0.8, vx: 0.0005, vy: -0.0006, r: 0.48, hue: 245 },
+                { x: 0.85, y: 0.75, vx: -0.0007, vy: -0.0004, r: 0.38, hue: 155 }
+            ];
+
+            let tick = 0;
+            function animate() {
+                tick += 0.25;
+                ctx.fillStyle = '#060812';
+                ctx.fillRect(0, 0, width, height);
+                ctx.globalCompositeOperation = 'screen';
+
+                const minDim = Math.max(width, height);
+                orbs.forEach((orb, index) => {
+                    orb.x += orb.vx;
+                    orb.y += orb.vy;
+                    if (orb.x < 0.05 || orb.x > 0.95) orb.vx *= -1;
+                    if (orb.y < 0.05 || orb.y > 0.95) orb.vy *= -1;
+
+                    const dynamicHue = (orb.hue + tick * (index % 2 === 0 ? 0.6 : -0.5)) % 360;
+                    const cx = orb.x * width;
+                    const cy = orb.y * height;
+                    const radius = orb.r * minDim;
+
+                    const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius);
+                    grad.addColorStop(0, `hsla(${dynamicHue}, 95%, 55%, 0.32)`);
+                    grad.addColorStop(0.5, `hsla(${(dynamicHue + 40) % 360}, 90%, 45%, 0.14)`);
+                    grad.addColorStop(1, 'hsla(240, 100%, 10%, 0)');
+
+                    ctx.fillStyle = grad;
+                    ctx.beginPath();
+                    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+
+                ctx.globalCompositeOperation = 'source-over';
+                requestAnimationFrame(animate);
+            }
+            animate();
+        }
+
+        /**
+         * 2. MA'LUMOTLAR BAZASI, SOZLAMALAR VA SMS JURNALI
+         */
+        const STORAGE_KEY = 'edupulse_school_students_v2';
+        const SMS_LOGS_KEY = 'edupulse_sms_logs_v2';
+        const SETTINGS_KEY = 'edupulse_sms_settings_v2';
+        const AUTH_KEY = 'edupulse_admin_logged_in';
+
+        let students = [];
+        let smsLogs = [];
+        let smsSettings = {
+            autoSms: true,
+            botToken: '',
+            checkInTemplate: "Hurmatli {ota_ona}! Farzandingiz {oquvchi} ({sinf}-sinf) bugun soat {vaqt} da maktabga KELDI. — EduPulse Maktab",
+            checkOutTemplate: "Hurmatli {ota_ona}! Farzandingiz {oquvchi} ({sinf}-sinf) soat {vaqt} da maktabdan KETDI. Maktabda bo'lgan vaqti: {davomiylik}. — EduPulse Maktab"
+        };
+
+        let selectedQuarter = 1;
+        let currentModalStudentId = null;
+
+        function getTodayStr() {
+            const now = new Date();
+            return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        }
+
+        function getCurrentTimeStr() {
+            const now = new Date();
+            return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+        }
+
+        function calculateDurationMinutes(startStr, endStr) {
+            if (!startStr || !endStr) return 0;
+            const [sh, sm] = startStr.split(':').map(Number);
+            const [eh, em] = endStr.split(':').map(Number);
+            const startTotal = sh * 60 + sm;
+            const endTotal = eh * 60 + em;
+            return endTotal > startTotal ? (endTotal - startTotal) : 0;
+        }
+
+        function formatMinutes(totalMins) {
+            if (!totalMins || totalMins <= 0) return '0 soat 0 daq';
+            const hours = Math.floor(totalMins / 60);
+            const mins = totalMins % 60;
+            return `${hours} soat ${mins} daq`;
+        }
+
+        function getInitialDemoStudents() {
+            const today = getTodayStr();
+            return [
+                {
+                    id: 'st-101',
+                    firstName: 'Azizbek',
+                    lastName: 'Tursunov',
+                    grade: '9-A',
+                    birthDate: '2010-03-18',
+                    phone: '+998 90 555 12 34',
+                    parent: 'Tursunov Bahodir',
+                    chatId: '',
+                    bio: 'Matematika va informatika fanlaridan tuman olimpiadasi g\'olibi.',
+                    logs: [
+                        { id: 'l-1', quarter: 1, date: '2026-09-04', checkIn: '08:00', checkOut: '13:30' },
+                        { id: 'l-2', quarter: 1, date: '2026-09-05', checkIn: '07:55', checkOut: '14:15' },
+                        { id: 'l-3', quarter: 1, date: '2026-09-06', checkIn: '08:05', checkOut: '13:05' },
+                        { id: 'l-4', quarter: 2, date: '2026-11-12', checkIn: '08:00', checkOut: '13:40' },
+                        { id: 'l-5', quarter: 1, date: today, checkIn: '08:02', checkOut: null }
+                    ]
+                },
+                {
+                    id: 'st-102',
+                    firstName: 'Madinabonu',
+                    lastName: 'Karimova',
+                    grade: '10-A',
+                    birthDate: '2009-07-22',
+                    phone: '+998 93 412 88 99',
+                    parent: 'Karimova Dilnoza',
+                    chatId: '',
+                    bio: 'Ingliz tili (IELTS 7.0) va adabiyot yo\'nalishida faol o\'quvchi.',
+                    logs: [
+                        { id: 'l-21', quarter: 1, date: '2026-09-04', checkIn: '07:50', checkOut: '14:00' },
+                        { id: 'l-22', quarter: 1, date: '2026-09-05', checkIn: '08:00', checkOut: '14:20' },
+                        { id: 'l-23', quarter: 1, date: '2026-09-07', checkIn: '07:58', checkOut: '13:58' },
+                        { id: 'l-25', quarter: 1, date: today, checkIn: '07:55', checkOut: '13:45' }
+                    ]
+                },
+                {
+                    id: 'st-103',
+                    firstName: 'Sardorbek',
+                    lastName: 'Olimov',
+                    grade: '8-A',
+                    birthDate: '2011-11-05',
+                    phone: '+998 91 234 56 78',
+                    parent: 'Olimov Jamshid',
+                    chatId: '',
+                    bio: 'Shaxmat va robototexnika to\'garagi faol ishtirokchisi.',
+                    logs: [
+                        { id: 'l-31', quarter: 1, date: '2026-09-04', checkIn: '08:10', checkOut: '13:10' },
+                        { id: 'l-33', quarter: 1, date: today, checkIn: '08:12', checkOut: null }
+                    ]
+                },
+                {
+                    id: 'st-104',
+                    firstName: 'Sevinch',
+                    lastName: 'Raximova',
+                    grade: '11-A',
+                    birthDate: '2008-02-14',
+                    phone: '+998 99 876 54 32',
+                    parent: 'Raximov Farhod',
+                    chatId: '',
+                    bio: 'Kimyo va biologiya fanlaridan chuqurlashtirilgan guruh o\'quvchisi.',
+                    logs: [
+                        { id: 'l-41', quarter: 1, date: '2026-09-04', checkIn: '08:00', checkOut: '14:30' },
+                        { id: 'l-43', quarter: 2, date: '2026-11-10', checkIn: '08:05', checkOut: '14:05' }
+                    ]
+                },
+                {
+                    id: 'st-105',
+                    firstName: 'Javohir',
+                    lastName: 'Xolmatov',
+                    grade: '7-A',
+                    birthDate: '2012-09-30',
+                    phone: '+998 94 321 11 22',
+                    parent: 'Xolmatova Gulnora',
+                    chatId: '',
+                    bio: 'Maktab futbol jamoasi sardori, fizika faniga qiziqadi.',
+                    logs: [
+                        { id: 'l-51', quarter: 1, date: '2026-09-04', checkIn: '08:05', checkOut: '12:55' }
+                    ]
+                }
+            ];
+        }
+
+        function loadAllData() {
+            try {
+                const rawStudents = localStorage.getItem(STORAGE_KEY);
+                students = rawStudents ? JSON.parse(rawStudents) : getInitialDemoStudents();
+                if (!rawStudents) saveStudents();
+
+                const rawSms = localStorage.getItem(SMS_LOGS_KEY);
+                smsLogs = rawSms ? JSON.parse(rawSms) : [];
+
+                const rawSettings = localStorage.getItem(SETTINGS_KEY);
+                if (rawSettings) {
+                    smsSettings = { ...smsSettings, ...JSON.parse(rawSettings) };
+                }
+            } catch (e) {
+                students = getInitialDemoStudents();
+                smsLogs = [];
+            }
+        }
+
+        function saveStudents() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(students));
+        }
+
+        function saveSmsLogs() {
+            localStorage.setItem(SMS_LOGS_KEY, JSON.stringify(smsLogs));
+        }
+
+        function resetDemoData() {
+            students = getInitialDemoStudents();
+            saveStudents();
+            updateDashboard();
+            showToast("Namuna o'quvchilar bazasi qayta tiklandi!", "info");
+        }
+
+        /**
+         * 3. OTA-ONALARGA AVTOMATIK SMS VA TELEGRAM XABAR YUBORISH TIZIMI
+         * 
+         * 
+         * 
+         */
+        async function triggerParentNotification(student, type, timeStr, durationStr = '') {
+            if (!smsSettings.autoSms) return;
+
+            // Shablondan xabar matnini tayyorlash
+            const template = type === 'IN' ? smsSettings.checkInTemplate : smsSettings.checkOutTemplate;
+            const messageText = template
+                .replace(/{ota_ona}/g, student.parent || 'Ota-ona')
+                .replace(/{oquvchi}/g, `${student.lastName} ${student.firstName}`)
+                .replace(/{sinf}/g, student.grade)
+                .replace(/{vaqt}/g, timeStr)
+                .replace(/{davomiylik}/g, durationStr);
+
+            let deliveryChannel = 'SMS Gateway (Simulyatsiya)';
+            let isRealTelegramSent = false;
+
+            // Agar Admin Telegram Bot Token va O'quvchida Ota-ona Chat ID kiritilgan bo'lsa — HAQIQIY xabar yuborish
+            if (smsSettings.botToken && student.chatId) {
+                try {
+                    const response = await fetch(`https://api.telegram.org/bot${smsSettings.botToken.trim()}/sendMessage`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            chat_id: student.chatId.trim(),
+                            text: `🏫 *EduPulse Maktab Xabarnomasi*\n\n${messageText}`,
+                            parse_mode: 'Markdown'
+                        })
+                    });
+                    const resData = await response.json();
+                    if (resData.ok) {
+                        deliveryChannel = 'Telegram Bot (Haqiqiy yuborildi ✅)';
+                        isRealTelegramSent = true;
+                    } else {
+                        deliveryChannel = `Telegram Xato: ${resData.description}`;
+                    }
+                } catch (err) {
+                    deliveryChannel = 'Telegram tarmoq xatosi (SMS saqlandi)';
+                }
+            }
+
+            // SMS jurnaliga yozish
+            const newSmsRecord = {
+                id: 'sms-' + Date.now(),
+                studentId: student.id,
+                studentName: `${student.lastName} ${student.firstName}`,
+                grade: student.grade,
+                parentName: student.parent,
+                phone: student.phone,
+                type: type, // 'IN' yoki 'OUT'
+                time: timeStr,
+                date: getTodayStr(),
+                message: messageText,
+                channel: deliveryChannel
+            };
+
+            smsLogs.unshift(newSmsRecord);
+            saveSmsLogs();
+            updateSmsCounters();
+
+            // Ekranda jonli Smartfon SMS bildirishnomasini ko'rsatish
+            showPhoneSmsPopup(newSmsRecord, isRealTelegramSent);
+        }
+
+        function showPhoneSmsPopup(smsRecord, isRealTelegram) {
+            const container = document.getElementById('phone-sms-container');
+            const card = document.createElement('div');
+
+            const cleanPhone = (smsRecord.phone || '').replace(/[^0-9+]/g, '');
+            const encodedMsg = encodeURIComponent(smsRecord.message);
+            const isArrival = smsRecord.type === 'IN';
+
+            card.className = `pointer-events-auto phone-sms-toast rounded-2xl p-4 bg-slate-900/95 border ${isArrival ? 'border-emerald-400/50' : 'border-amber-400/50'} backdrop-blur-2xl shadow-2xl text-white`;
+            card.innerHTML = `
+                <div class="flex items-center justify-between gap-2 pb-2 mb-2 border-b border-white/10">
+                    <div class="flex items-center gap-2">
+                        <span class="w-2.5 h-2.5 rounded-full ${isArrival ? 'bg-emerald-400' : 'bg-amber-400'} animate-ping"></span>
+                        <span class="text-[11px] font-extrabold uppercase tracking-wider ${isArrival ? 'text-emerald-300' : 'text-amber-300'}">
+                            ${isRealTelegram ? 'Telegram Bot Yuborildi!' : 'Ota-onaga SMS Yuborildi!'}
+                        </span>
+                    </div>
+                    <button onclick="this.closest('.phone-sms-toast').remove()" class="text-slate-400 hover:text-white cursor-pointer">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+
+                <div class="text-xs font-bold text-cyan-300 mb-1">
+                    Qabul qiluvchi: ${smsRecord.parentName} (${smsRecord.phone})
+                </div>
+                <p class="text-xs text-slate-200 leading-relaxed bg-white/5 p-2.5 rounded-xl border border-white/10">
+                    "${smsRecord.message}"
+                </p>
+
+                <div class="mt-2.5 flex items-center justify-between gap-2">
+                    <span class="text-[10px] text-slate-400">${smsRecord.time} • ${smsRecord.channel}</span>
+                    <div class="flex items-center gap-1.5">
+                        <a href="sms:${cleanPhone}?body=${encodedMsg}" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-500/20 hover:bg-emerald-500/35 text-emerald-300 border border-emerald-400/30 transition-all">
+                            Telefondan SMS
+                        </a>
+                        <a href="https://t.me/share/url?url=${encodeURIComponent('EduPulse Maktab')}&text=${encodedMsg}" target="_blank" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-sky-500/20 hover:bg-sky-500/35 text-sky-300 border border-sky-400/30 transition-all">
+                            Telegram
+                        </a>
+                    </div>
+                </div>
+            `;
+
+            container.appendChild(card);
+            lucide.createIcons();
+
+            setTimeout(() => {
+                if (card.parentElement) {
+                    card.style.opacity = '0';
+                    card.style.transform = 'translateX(40px)';
+                    card.style.transition = 'all 0.35s ease';
+                    setTimeout(() => card.remove(), 350);
+                }
+            }, 7500);
+        }
+
+        function updateSmsCounters() {
+            const count = smsLogs.length;
+            const badge = document.getElementById('header-sms-badge');
+            const statCard = document.getElementById('stat-sms-count');
+            const pill = document.getElementById('auto-sms-status-pill');
+
+            if (badge) badge.textContent = count;
+            if (statCard) statCard.textContent = count;
+            if (pill) {
+                if (smsSettings.autoSms) {
+                    pill.textContent = 'FAOL';
+                    pill.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30';
+                } else {
+                    pill.textContent = "O'CHIRILGAN";
+                    pill.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-400/30';
+                }
+            }
+        }
+
+        function openSmsLogsModal() {
+            const listEl = document.getElementById('sms-logs-list');
+            if (smsLogs.length === 0) {
+                listEl.innerHTML = `
+                    <div class="py-10 text-center text-slate-400 text-sm">
+                        Hali hech qanday SMS yuborilmagan. Jadvaldan biror o'quvchini "Keldi" deb belgilab ko'ring!
+                    </div>`;
+            } else {
+                listEl.innerHTML = smsLogs.map(sms => {
+                    const cleanPhone = (sms.phone || '').replace(/[^0-9+]/g, '');
+                    const encodedMsg = encodeURIComponent(sms.message);
+                    const isArrival = sms.type === 'IN';
+
+                    return `
+                        <div class="p-3.5 rounded-xl bg-white/5 border border-white/10 space-y-2">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <div class="flex items-center gap-2">
+                                    <span class="px-2 py-0.5 rounded text-[10px] font-bold ${isArrival ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-300'}">
+                                        ${isArrival ? 'KELDI XABARI' : 'KETDI XABARI'}
+                                    </span>
+                                    <span class="text-xs font-bold text-white">${sms.studentName} (${sms.grade})</span>
+                                </div>
+                                <span class="text-[11px] font-mono text-slate-400">${sms.date} • ${sms.time}</span>
+                            </div>
+                            <div class="text-xs text-cyan-300">
+                                Ota-ona: <b>${sms.parentName}</b> — <span class="font-mono">${sms.phone}</span>
+                            </div>
+                            <p class="text-xs text-slate-200 bg-slate-950/60 p-2.5 rounded-lg border border-white/5">
+                                ${sms.message}
+                            </p>
+                            <div class="flex items-center justify-between pt-1">
+                                <span class="text-[10px] text-emerald-400">✓ ${sms.channel}</span>
+                                <div class="flex items-center gap-2">
+                                    <a href="sms:${cleanPhone}?body=${encodedMsg}" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-500/15 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-400/25">
+                                        SMS ilovada ochish
+                                    </a>
+                                    <a href="https://t.me/share/url?url=${encodeURIComponent('EduPulse')}&text=${encodedMsg}" target="_blank" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-sky-500/15 hover:bg-sky-500/30 text-sky-300 border border-sky-400/25">
+                                        Telegramdan yuborish
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            const modal = document.getElementById('sms-logs-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            lucide.createIcons();
+        }
+
+        function clearSmsLogs() {
+            smsLogs = [];
+            saveSmsLogs();
+            updateSmsCounters();
+            openSmsLogsModal();
+            showToast("SMS xabarlar tarixi tozalandi.", "info");
+        }
+
+        function openSmsSettingsModal() {
+            document.getElementById('setting-auto-sms').checked = smsSettings.autoSms;
+            document.getElementById('setting-bot-token').value = smsSettings.botToken || '';
+            document.getElementById('setting-checkin-tpl').value = smsSettings.checkInTemplate;
+            document.getElementById('setting-checkout-tpl').value = smsSettings.checkOutTemplate;
+
+            const modal = document.getElementById('sms-settings-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function saveSmsSettings(e) {
+            e.preventDefault();
+            smsSettings.autoSms = document.getElementById('setting-auto-sms').checked;
+            smsSettings.botToken = document.getElementById('setting-bot-token').value.trim();
+            smsSettings.checkInTemplate = document.getElementById('setting-checkin-tpl').value.trim();
+            smsSettings.checkOutTemplate = document.getElementById('setting-checkout-tpl').value.trim();
+
+            localStorage.setItem(SETTINGS_KEY, JSON.stringify(smsSettings));
+            updateSmsCounters();
+            closeModal('sms-settings-modal');
+            showToast("Avto-SMS va Telegram Bot sozlamalari saqlandi!", "success");
+        }
+
+        /**
+         * 4. ODDIY TOAST XABARNOMA
+         */
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const colors = {
+                success: 'border-emerald-400/50 bg-emerald-950/90 text-emerald-200',
+                error: 'border-rose-400/50 bg-rose-950/90 text-rose-200',
+                info: 'border-cyan-400/50 bg-cyan-950/90 text-cyan-200'
+            };
+
+            toast.className = `pointer-events-auto flex items-center gap-2 px-4 py-2.5 rounded-xl border backdrop-blur-xl shadow-xl text-xs font-semibold transition-all duration-300 ${colors[type] || colors.info}`;
+            toast.innerHTML = `<i data-lucide="info" class="w-4 h-4 shrink-0"></i><span>${message}</span>`;
+            container.appendChild(toast);
+            lucide.createIcons();
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        /**
+         * 5. AUTENTIFIKATSIYA VA REGISTRATSIYA
+         */
+        function switchAuthTab(tab) {
+            const loginForm = document.getElementById('login-form');
+            const regForm = document.getElementById('public-register-form');
+            const loginBtn = document.getElementById('tab-login-btn');
+            const regBtn = document.getElementById('tab-register-btn');
+
+            if (tab === 'login') {
+                loginForm.classList.remove('hidden');
+                regForm.classList.add('hidden');
+                loginBtn.className = 'py-2.5 px-3 rounded-lg text-sm font-semibold transition-all bg-gradient-to-r from-cyan-500 to-blue-600 text-white shadow-lg cursor-pointer';
+                regBtn.className = 'py-2.5 px-3 rounded-lg text-sm font-semibold text-slate-300 hover:text-white transition-all cursor-pointer';
+            } else {
+                loginForm.classList.add('hidden');
+                regForm.classList.remove('hidden');
+                regBtn.className = 'py-2.5 px-3 rounded-lg text-sm font-semibold transition-all bg-gradient-to-r from-fuchsia-600 to-purple-600 text-white shadow-lg cursor-pointer';
+                loginBtn.className = 'py-2.5 px-3 rounded-lg text-sm font-semibold text-slate-300 hover:text-white transition-all cursor-pointer';
+            }
+        }
+
+        function handleAdminLogin(e) {
+            e.preventDefault();
+            const user = document.getElementById('login-username').value.trim();
+            const pass = document.getElementById('login-password').value.trim();
+
+            if (user === 'admin' && pass === '1234') {
+                localStorage.setItem(AUTH_KEY, 'true');
+                showView('admin');
+                showToast("Xush kelibsiz, Administrator!", "success");
+            } else {
+                showToast("Login yoki parol noto'g'ri! (Demo: admin / 1234)", "error");
+            }
+        }
+
+        function handleLogout() {
+            localStorage.removeItem(AUTH_KEY);
+            showView('auth');
+            showToast("Tizimdan chiqildi.", "info");
+        }
+
+        function showView(viewName) {
+            const authView = document.getElementById('auth-view');
+            const adminView = document.getElementById('admin-view');
+
+            if (viewName === 'admin') {
+                authView.classList.add('hidden');
+                adminView.classList.remove('hidden');
+                updateDashboard();
+            } else {
+                adminView.classList.add('hidden');
+                authView.classList.remove('hidden');
+            }
+            lucide.createIcons();
+        }
+
+        function handlePublicRegister(e) {
+            e.preventDefault();
+            const newStudent = {
+                id: 'st-' + Date.now(),
+                firstName: document.getElementById('pub-firstName').value.trim(),
+                lastName: document.getElementById('pub-lastName').value.trim(),
+                grade: document.getElementById('pub-grade').value,
+                birthDate: document.getElementById('pub-birthDate').value,
+                parent: document.getElementById('pub-parent').value.trim(),
+                phone: document.getElementById('pub-phone').value.trim(),
+                chatId: document.getElementById('pub-chatId').value.trim(),
+                bio: document.getElementById('pub-bio').value.trim() || "Qo'shimcha ma'lumot kiritilmagan.",
+                logs: []
+            };
+
+            students.unshift(newStudent);
+            saveStudents();
+            e.target.reset();
+            showToast(`${newStudent.lastName} ${newStudent.firstName} ro'yxatdan o'tdi!`, "success");
+            switchAuthTab('login');
+        }
+
+        function handleAdminAddStudent(e) {
+            e.preventDefault();
+            const newStudent = {
+                id: 'st-' + Date.now(),
+                firstName: document.getElementById('adm-firstName').value.trim(),
+                lastName: document.getElementById('adm-lastName').value.trim(),
+                grade: document.getElementById('adm-grade').value,
+                birthDate: document.getElementById('adm-birthDate').value,
+                parent: document.getElementById('adm-parent').value.trim(),
+                phone: document.getElementById('adm-phone').value.trim(),
+                chatId: document.getElementById('adm-chatId').value.trim(),
+                bio: document.getElementById('adm-bio').value.trim() || "Qo'shimcha ma'lumot kiritilmagan.",
+                logs: []
+            };
+
+            students.unshift(newStudent);
+            saveStudents();
+            e.target.reset();
+            closeModal('add-student-modal');
+            updateDashboard();
+            showToast(`${newStudent.lastName} ${newStudent.firstName} bazaga qo'shildi!`, "success");
+        }
+
+        /**
+         * 6. KELISH VA KETISHNI QAYD ETISH + OTA-ONAGA SMS YUBORISH
+         */
+        function handleCheckIn(studentId) {
+            const student = students.find(s => s.id === studentId);
+            if (!student) return;
+
+            const today = getTodayStr();
+            const nowTime = getCurrentTimeStr();
+
+            const activeLog = student.logs.find(l => l.date === today && !l.checkOut);
+            if (activeLog) {
+                showToast("Bu o'quvchi allaqachon maktabda!", "info");
+                return;
+            }
+
+            student.logs.push({
+                id: 'log-' + Date.now(),
+                quarter: selectedQuarter,
+                date: today,
+                checkIn: nowTime,
+                checkOut: null
+            });
+
+            saveStudents();
+            updateDashboard();
+
+            // Ota-onasiga avtomatik SMS yuborish
+            triggerParentNotification(student, 'IN', nowTime);
+        }
+
+        function handleCheckOut(studentId) {
+            const student = students.find(s => s.id === studentId);
+            if (!student) return;
+
+            const today = getTodayStr();
+            const nowTime = getCurrentTimeStr();
+
+            const activeLog = student.logs.find(l => l.date === today && !l.checkOut);
+            if (!activeLog) {
+                showToast("O'quvchi avval 'Keldi' deb belgilanishi kerak!", "error");
+                return;
+            }
+
+            activeLog.checkOut = nowTime;
+            const mins = calculateDurationMinutes(activeLog.checkIn, activeLog.checkOut);
+            const durText = formatMinutes(mins);
+
+            saveStudents();
+            updateDashboard();
+
+            // Ota-onasiga avtomatik SMS yuborish
+            triggerParentNotification(student, 'OUT', nowTime, durText);
+        }
+
+        /**
+         * 7. CHORAKLIK HISOBOT VA JADVALNI CHIZISH
+         */
+        function selectQuarter(q) {
+            selectedQuarter = q;
+            document.querySelectorAll('.quarter-btn').forEach(btn => {
+                const btnQ = Number(btn.getAttribute('data-q'));
+                if (btnQ === q) {
+                    btn.className = 'quarter-btn px-3 py-1.5 rounded-lg text-xs font-bold transition-all bg-gradient-to-r from-fuchsia-600 to-purple-600 text-white shadow cursor-pointer';
+                } else {
+                    btn.className = 'quarter-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition-all cursor-pointer';
+                }
+            });
+
+            document.getElementById('stat-quarter-label').textContent = `${q}-chorak`;
+            document.getElementById('th-quarter-name').textContent = `${q}-chorak`;
+            updateDashboard();
+        }
+
+        function getStudentQuarterStats(student, quarter) {
+            const qLogs = student.logs.filter(l => Number(l.quarter) === Number(quarter));
+            const uniqueDays = new Set(qLogs.map(l => l.date)).size;
+            let totalMinutes = 0;
+
+            qLogs.forEach(log => {
+                if (log.checkIn && log.checkOut) {
+                    totalMinutes += calculateDurationMinutes(log.checkIn, log.checkOut);
+                } else if (log.checkIn && !log.checkOut && log.date === getTodayStr()) {
+                    totalMinutes += calculateDurationMinutes(log.checkIn, getCurrentTimeStr());
+                }
+            });
+
+            return { days: uniqueDays, minutes: totalMinutes };
+        }
+
+        function updateDashboard() {
+            const today = getTodayStr();
+            let presentCount = 0;
+            let totalQuarterMinutesAll = 0;
+
+            students.forEach(st => {
+                const todayLogs = st.logs.filter(l => l.date === today);
+                if (todayLogs.some(l => !l.checkOut)) presentCount++;
+
+                const qStats = getStudentQuarterStats(st, selectedQuarter);
+                totalQuarterMinutesAll += qStats.minutes;
+            });
+
+            document.getElementById('stat-total-students').textContent = students.length;
+            document.getElementById('stat-present-now').textContent = presentCount;
+            updateSmsCounters();
+
+            const totalHours = Math.floor(totalQuarterMinutesAll / 60);
+            const remMins = totalQuarterMinutesAll % 60;
+            document.getElementById('stat-quarter-hours').textContent = `${totalHours} soat ${remMins} d`;
+
+            renderStudentsTable();
+        }
+
+        function renderStudentsTable() {
+            const tbody = document.getElementById('students-table-body');
+            const emptyState = document.getElementById('empty-state');
+            const searchQuery = document.getElementById('search-input').value.toLowerCase().trim();
+            const gradeFilter = document.getElementById('grade-filter').value;
+            const today = getTodayStr();
+
+            const filtered = students.filter(st => {
+                const fullName = `${st.firstName} ${st.lastName} ${st.parent} ${st.phone}`.toLowerCase();
+                const matchesSearch = fullName.includes(searchQuery) || st.grade.toLowerCase().includes(searchQuery);
+                const matchesGrade = gradeFilter === 'ALL' || st.grade === gradeFilter;
+                return matchesSearch && matchesGrade;
+            });
+
+            document.getElementById('filtered-count-badge').textContent = `${filtered.length} ta o'quvchi`;
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            tbody.innerHTML = filtered.map(st => {
+                const todayLogs = st.logs.filter(l => l.date === today);
+                const activeLog = todayLogs.find(l => !l.checkOut);
+                const lastCompletedLog = [...todayLogs].reverse().find(l => l.checkOut);
+
+                let statusHtml = '';
+                let actionButtons = '';
+
+                if (activeLog) {
+                    statusHtml = `
+                        <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-400/30 mb-1">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span>
+                            Maktabda
+                        </div>
+                        <div class="text-xs font-mono text-emerald-200">Keldi: <b>${activeLog.checkIn}</b></div>`;
+                    actionButtons = `
+                        <button onclick="handleCheckOut('${st.id}')" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-500/20 hover:bg-amber-500/35 text-amber-300 border border-amber-400/40 transition-all flex items-center gap-1 cursor-pointer" title="Ketdi deb belgilash va ota-onaga SMS yuborish">
+                            <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+                            Ketdi + SMS
+                        </button>`;
+                } else if (lastCompletedLog) {
+                    const dur = calculateDurationMinutes(lastCompletedLog.checkIn, lastCompletedLog.checkOut);
+                    statusHtml = `
+                        <div class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-sky-500/15 text-sky-300 border border-sky-400/30 mb-1">
+                            Ketgan
+                        </div>
+                        <div class="text-xs font-mono text-slate-300">${lastCompletedLog.checkIn} — ${lastCompletedLog.checkOut} <span class="text-cyan-400">(${formatMinutes(dur)})</span></div>`;
+                    actionButtons = `
+                        <button onclick="handleCheckIn('${st.id}')" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-500/20 hover:bg-emerald-500/35 text-emerald-300 border border-emerald-400/40 transition-all flex items-center gap-1 cursor-pointer">
+                            <i data-lucide="log-in" class="w-3.5 h-3.5"></i>
+                            Qayta Keldi
+                        </button>`;
+                } else {
+                    statusHtml = `
+                        <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-slate-500/15 text-slate-400 border border-white/10">
+                            Bugun kelmagan
+                        </span>`;
+                    actionButtons = `
+                        <button onclick="handleCheckIn('${st.id}')" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-500/20 hover:bg-emerald-500/35 text-emerald-300 border border-emerald-400/40 transition-all flex items-center gap-1 cursor-pointer" title="Keldi deb belgilash va ota-onaga SMS yuborish">
+                            <i data-lucide="log-in" class="w-3.5 h-3.5"></i>
+                            Keldi + SMS
+                        </button>`;
+                }
+
+                const qStats = getStudentQuarterStats(st, selectedQuarter);
+                const initials = `${st.firstName[0] || ''}${st.lastName[0] || ''}`.toUpperCase();
+
+                return `
+                    <tr class="hover:bg-white/[0.04] transition-colors">
+                        <td class="py-3.5 px-4">
+                            <div class="flex items-center gap-3">
+                                <button onclick="openStudentDetail('${st.id}')" class="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-500/30 to-fuchsia-500/30 border border-white/15 flex items-center justify-center text-xs font-bold text-white shrink-0 hover:scale-105 transition-transform cursor-pointer">
+                                    ${initials}
+                                </button>
+                                <div>
+                                    <button onclick="openStudentDetail('${st.id}')" class="font-bold text-white hover:text-cyan-300 transition-colors text-left cursor-pointer">
+                                        ${st.lastName} ${st.firstName}
+                                    </button>
+                                    <div class="text-[11px] text-slate-400 truncate max-w-[170px] sm:max-w-[220px]">${st.bio}</div>
+                                </div>
+                            </div>
+                        </td>
+                        <td class="py-3.5 px-3">
+                            <span class="px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-500/20 text-indigo-200 border border-indigo-400/25">
+                                ${st.grade}
+                            </span>
+                        </td>
+                        <td class="py-3.5 px-3">
+                            <div class="text-xs font-semibold text-slate-200">${st.parent}</div>
+                            <div class="text-[11px] font-mono text-emerald-300 flex items-center gap-1 mt-0.5">
+                                <i data-lucide="phone" class="w-3 h-3"></i>
+                                ${st.phone}
+                            </div>
+                        </td>
+                        <td class="py-3.5 px-3">${statusHtml}</td>
+                        <td class="py-3.5 px-3">
+                            <div class="text-xs font-bold text-fuchsia-300">${qStats.days} kun kelgan</div>
+                            <div class="text-[11px] text-slate-300">${formatMinutes(qStats.minutes)}</div>
+                        </td>
+                        <td class="py-3.5 px-4 text-right">
+                            <div class="inline-flex items-center justify-end gap-2">
+                                ${actionButtons}
+                                <button onclick="openStudentDetail('${st.id}')" class="p-2 rounded-xl bg-white/5 hover:bg-cyan-500/20 text-slate-300 hover:text-cyan-300 border border-white/10 transition-all cursor-pointer" title="Batafsil ma'lumot">
+                                    <i data-lucide="eye" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        /**
+         * 8. O'QUVCHI BATAFSIL PROFIL MODALI
+         */
+        function openAddStudentModal() {
+            const modal = document.getElementById('add-student-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeModal(modalId) {
+            const modal = document.getElementById(modalId);
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function openStudentDetail(studentId) {
+            currentModalStudentId = studentId;
+            const st = students.find(s => s.id === studentId);
+            if (!st) return;
+
+            document.getElementById('modal-avatar').textContent = `${st.firstName[0] || ''}${st.lastName[0] || ''}`.toUpperCase();
+            document.getElementById('modal-fullname').textContent = `${st.lastName} ${st.firstName}`;
+            document.getElementById('modal-grade-badge').textContent = `${st.grade} sinf`;
+            document.getElementById('modal-parent').textContent = st.parent || 'Kiritilmagan';
+            document.getElementById('modal-phone').textContent = st.phone || 'Kiritilmagan';
+            document.getElementById('modal-birthdate').textContent = `${st.birthDate || '—'}  |  Chat ID: ${st.chatId || "Yo'q"}`;
+            document.getElementById('modal-bio').textContent = st.bio || "Qo'shimcha ma'lumot yo'q.";
+
+            // Test SMS yuborish tugmasi
+            document.getElementById('modal-test-sms-btn').onclick = () => {
+                triggerParentNotification(st, 'IN', getCurrentTimeStr());
+            };
+
+            document.getElementById('manual-quarter').value = selectedQuarter;
+            document.getElementById('manual-date').value = getTodayStr();
+
+            const qGrid = document.getElementById('modal-quarters-grid');
+            qGrid.innerHTML = [1, 2, 3, 4].map(q => {
+                const stats = getStudentQuarterStats(st, q);
+                const isSelected = q === selectedQuarter;
+                return `
+                    <div class="p-3.5 rounded-xl border ${isSelected ? 'bg-fuchsia-500/15 border-fuchsia-400/50' : 'bg-white/5 border-white/10'}">
+                        <div class="text-xs font-bold ${isSelected ? 'text-fuchsia-300' : 'text-slate-300'}">${q}-chorak</div>
+                        <div class="text-lg font-extrabold text-white mt-1">${stats.days} <span class="text-xs font-normal text-slate-400">kun</span></div>
+                        <div class="text-xs font-semibold text-cyan-300 mt-0.5">${formatMinutes(stats.minutes)}</div>
+                    </div>
+                `;
+            }).join('');
+
+            renderModalLogs(st);
+            document.getElementById('modal-delete-student-btn').onclick = () => deleteStudent(st.id);
+
+            const modal = document.getElementById('student-detail-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            lucide.createIcons();
+        }
+
+        function renderModalLogs(st) {
+            const tbody = document.getElementById('modal-logs-body');
+            if (!st.logs || st.logs.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" class="py-6 text-center text-slate-400">Hali kelish-ketish qaydlari mavjud emas.</td></tr>`;
+                return;
+            }
+
+            const sortedLogs = [...st.logs].reverse();
+            tbody.innerHTML = sortedLogs.map(log => {
+                const durText = log.checkOut 
+                    ? formatMinutes(calculateDurationMinutes(log.checkIn, log.checkOut))
+                    : '<span class="text-emerald-400 font-semibold">Hozir maktabda...</span>';
+
+                return `
+                    <tr class="hover:bg-white/5">
+                        <td class="py-2.5 px-3 font-mono text-slate-200">${log.date}</td>
+                        <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-purple-500/20 text-purple-200 font-semibold">${log.quarter}-chorak</span></td>
+                        <td class="py-2.5 px-3 font-mono text-emerald-300">${log.checkIn}</td>
+                        <td class="py-2.5 px-3 font-mono text-amber-300">${log.checkOut || '—'}</td>
+                        <td class="py-2.5 px-3 text-cyan-200">${durText}</td>
+                        <td class="py-2.5 px-3 text-right">
+                            <button onclick="deleteAttendanceLog('${st.id}', '${log.id}')" class="p-1.5 rounded-lg hover:bg-rose-500/20 text-slate-400 hover:text-rose-300 transition-colors cursor-pointer" title="O'chirish">
+                                <i data-lucide="trash" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+            lucide.createIcons();
+        }
+
+        function handleManualAttendance(e) {
+            e.preventDefault();
+            if (!currentModalStudentId) return;
+            const st = students.find(s => s.id === currentModalStudentId);
+            if (!st) return;
+
+            const quarter = Number(document.getElementById('manual-quarter').value);
+            const date = document.getElementById('manual-date').value;
+            const checkIn = document.getElementById('manual-checkin').value;
+            const checkOut = document.getElementById('manual-checkout').value;
+
+            if (calculateDurationMinutes(checkIn, checkOut) <= 0) {
+                showToast("Ketish vaqti kelish vaqtidan keyin bo'lishi kerak!", "error");
+                return;
+            }
+
+            st.logs.push({ id: 'log-' + Date.now(), quarter, date, checkIn, checkOut });
+            saveStudents();
+            updateDashboard();
+            openStudentDetail(st.id);
+            showToast("Yangi davomat qaydi qo'shildi!", "success");
+        }
+
+        function deleteAttendanceLog(studentId, logId) {
+            const st = students.find(s => s.id === studentId);
+            if (!st) return;
+            st.logs = st.logs.filter(l => l.id !== logId);
+            saveStudents();
+            updateDashboard();
+            openStudentDetail(studentId);
+            showToast("Davomat qaydi o'chirildi.", "info");
+        }
+
+        function deleteStudent(studentId) {
+            students = students.filter(s => s.id !== studentId);
+            saveStudents();
+            closeModal('student-detail-modal');
+            updateDashboard();
+            showToast("O'quvchi bazadan o'chirildi.", "info");
+        }
+
+        /**
+         * 9. JONLI SOAT VA ISHGA TUSHIRISH
+         */
+        function startLiveClock() {
+            const clockEl = document.getElementById('live-clock');
+            const dateEl = document.getElementById('live-date');
+            const months = ['Yanvar', 'Fevral', 'Mart', 'Aprel', 'May', 'Iyun', 'Iyul', 'Avgust', 'Sentabr', 'Oktabr', 'Noyabr', 'Dekabr'];
+
+            function update() {
+                const now = new Date();
+                clockEl.textContent = now.toLocaleTimeString('uz-UZ', { hour12: false });
+                dateEl.textContent = `${now.getDate()}-${months[now.getMonth()]}, ${now.getFullYear()}`;
+            }
+            update();
+            setInterval(update, 1000);
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            initLivelyWallpaper();
+            loadAllData();
+            startLiveClock();
+            lucide.createIcons();
+
+            if (localStorage.getItem(AUTH_KEY) === 'true') {
+                showView('admin');
+            } else {
+                showView('auth');
+            }
+        });
+    </script>
+  
+</body>
+</html>
